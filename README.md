@@ -45,9 +45,18 @@ Copy `.env.example` to `.env` and fill in your keys:
 
 ## Run
 
+Plain Python loop (no framework):
+
 ```
 python agent.py
 python agent.py "Brief me on NVDA and MSFT"
+```
+
+Same agent with LangChain:
+
+```
+python agent_langchain.py
+python agent_langchain.py "Brief me on NVDA and MSFT"
 ```
 
 Example log:
@@ -67,12 +76,25 @@ Example log:
 - Tool errors are returned to the model as `{"error": ...}` instead of crashing.
 - Busy or rate-limited model replies (HTTP 429/5xx) are retried up to 3 times.
 
+## Plain Python vs LangChain
+
+| Plain Python `agent.py` | LangChain `agent_langchain.py` |
+|---|---|
+| `TOOLS` dict + `DECLARATIONS` list | `@tool` functions; docstring = description |
+| Hand-written `for` loop | `create_agent()` builds the loop |
+| `execute_tool()` + `contents` list | `agent.invoke()` runs the loop |
+| `call_model()` retry logic | `ModelRetryMiddleware` |
+| `MAX_STEPS` check in the loop | `ModelCallLimitMiddleware` |
+
+The tools and system prompt come from `agent.py`, so both versions do the same job.
+
 ## Project layout
 
 ```
-agent.py           # tools, tool descriptions, agent loop, retry logic
-market_regime.py   # SPY trend -> regime and buy limits
-config.py          # loads API keys from .env
+agent.py            # tools, tool descriptions, agent loop, retry logic (plain Python)
+agent_langchain.py  # same tools and agent with LangChain
+market_regime.py    # SPY trend -> regime and buy limits
+config.py           # loads API keys from .env
 requirements.txt
 .env.example
 ```

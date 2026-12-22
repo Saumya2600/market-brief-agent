@@ -4,3 +4,4 @@ python-dotenv
 yfinance
 langchain
 langchain-google-genai
+mcp<2

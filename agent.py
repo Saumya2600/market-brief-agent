@@ -22,6 +22,7 @@ import json
 import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -54,6 +55,13 @@ When the user asks you to research a stock (for example "Research AMD"), call ge
 7. Risks and what to check next.
 8. Score: a number from 0 to 100 with one line of reasoning.
 If the user asks for a quick brief, a comparison, a top movers list or any other short answer, give the short version with the same tools.
+When the user asks which stocks in a sector are good, or asks to rank a sector (for example "best defense stocks" or "rank defense stocks"), call rank_sector with the sector name. Then write:
+1. Market context: the regime in one line.
+2. A ranked table: rank, ticker, price, score out of 100, and one short reason.
+3. Top pick: why it scored highest, using the tool data.
+4. Lowest ranked: the main weak point.
+5. What to check next.
+Use only the scores from the tool. Say that the score comes from current data and does not predict future prices or guarantee gains. Do not say a stock will go up. If the user asks for "good options to buy", give the ranking as research and say it is not a buy recommendation.
 Every answer, long or short, must end with this exact line: "Not financial advice."
 """
 
@@ -370,6 +378,280 @@ def get_technicals(ticker):
     }
 
 
+# Sector -> ticker list. Small hand-picked lists so the free data APIs stay fast.
+SECTORS = {
+    "defense": ["LMT", "RTX", "NOC", "GD", "LHX", "HII", "TDG", "BA"],
+    "tech": ["AAPL", "MSFT", "NVDA", "GOOGL", "META", "ORCL", "CRM", "ADBE"],
+    "semiconductors": ["NVDA", "AMD", "INTC", "AVGO", "MU", "QCOM", "TXN", "ADI"],
+    "banks": ["JPM", "BAC", "WFC", "C", "GS", "MS", "USB", "SCHW"],
+    "energy": ["XOM", "CVX", "COP", "SLB", "EOG", "OXY", "PSX", "MPC"],
+    "healthcare": ["UNH", "JNJ", "LLY", "PFE", "ABBV", "MRK", "TMO", "AMGN"],
+    "consumer": ["AMZN", "TSLA", "WMT", "COST", "HD", "MCD", "NKE", "PG"],
+    "industrials": ["CAT", "DE", "HON", "GE", "UPS", "UNP", "MMM", "ETN"],
+}
+
+SECTOR_ALIASES = {
+    "defence": "defense",
+    "aerospace": "defense",
+    "aerospace and defense": "defense",
+    "technology": "tech",
+    "software": "tech",
+    "chips": "semiconductors",
+    "semis": "semiconductors",
+    "semiconductor": "semiconductors",
+    "bank": "banks",
+    "banking": "banks",
+    "financials": "banks",
+    "financial": "banks",
+    "oil": "energy",
+    "oil and gas": "energy",
+    "health": "healthcare",
+    "pharma": "healthcare",
+    "retail": "consumer",
+    "consumer discretionary": "consumer",
+    "consumer staples": "consumer",
+    "industrial": "industrials",
+}
+
+
+def _resolve_sector(sector):
+    """Turn 'Defence stocks' or 'chips' into a key in SECTORS. Return None if unknown."""
+    text = str(sector or "").strip().lower().replace("&", "and")
+    text = " ".join(text.replace("-", " " ).replace("_", " ").split())
+    for tail in (" stocks", " shares", " companies", " sector"):
+        if text.endswith(tail):
+            text = text[: -len(tail)].strip()
+    if text in SECTOR_ALIASES:
+        text = SECTOR_ALIASES[text]
+    if text in SECTORS:
+        return text
+    for alias, key in SECTOR_ALIASES.items():
+        if alias in text:
+            return key
+    for key in SECTORS:
+        if key in text and len(key) >= 4:
+            return key
+    return None
+
+
+def _score_stock(fund, tech):
+    """Data score 0-100 for one stock: trend 35, momentum 15, fundamentals 35, analyst view 15.
+    The score describes current data only. It is not a prediction."""
+    fund = fund or {}
+    tech = tech or {}
+    points = {"trend": 0, "momentum": 0, "fundamentals": 0, "analyst": 0}
+    strengths, weaknesses = [], []
+    price = tech.get("price")
+
+    # Trend (max 35)
+    if tech.get("above_sma200") is True:
+        points["trend"] += 10
+        strengths.append("above 200-day average")
+    elif tech.get("above_sma200") is False:
+        weaknesses.append("below 200-day average")
+    if tech.get("above_sma50") is True:
+        points["trend"] += 8
+        strengths.append("above 50-day average")
+    elif tech.get("above_sma50") is False:
+        weaknesses.append("below 50-day average")
+    if tech.get("above_sma20") is True:
+        points["trend"] += 5
+    elif tech.get("above_sma20") is False:
+        weaknesses.append("below 20-day average")
+    if tech.get("sma50_above_sma200") is True:
+        points["trend"] += 7
+    rsi = tech.get("rsi14")
+    if rsi is not None:
+        if 45 <= rsi <= 70:
+            points["trend"] += 5
+        elif rsi > 70:
+            weaknesses.append(f"RSI {rsi} (overbought)")
+        elif rsi < 30:
+            weaknesses.append(f"RSI {rsi} (oversold)")
+
+    # Momentum (max 15)
+    ch60 = tech.get("change_60d_pct")
+    if ch60 is not None:
+        if ch60 > 0:
+            points["momentum"] += 6
+            strengths.append(f"up {ch60}% in 60 days")
+        else:
+            weaknesses.append(f"{ch60}% in 60 days")
+    ch20 = tech.get("change_20d_pct")
+    if ch20 is not None and ch20 > 0:
+        points["momentum"] += 4
+    vol = tech.get("volume_5d_vs_20d")
+    if vol is not None and vol > 1.0:
+        points["momentum"] += 5
+        strengths.append("volume rising")
+
+    # Fundamentals (max 35)
+    margin = fund.get("profit_margin_pct")
+    if margin is not None:
+        if margin > 20:
+            points["fundamentals"] += 8
+            strengths.append(f"profit margin {margin}%")
+        elif margin > 10:
+            points["fundamentals"] += 5
+            strengths.append(f"profit margin {margin}%")
+        elif margin > 0:
+            points["fundamentals"] += 2
+        else:
+            weaknesses.append("negative profit margin")
+    rev = fund.get("revenue_growth_pct")
+    if rev is not None:
+        if rev > 10:
+            points["fundamentals"] += 5
+            strengths.append(f"revenue growth {rev}%")
+        elif rev > 0:
+            points["fundamentals"] += 2
+        elif rev < 0:
+            weaknesses.append(f"revenue falling {rev}%")
+    eps = fund.get("earnings_growth_pct")
+    if eps is not None:
+        if eps > 10:
+            points["fundamentals"] += 5
+            strengths.append(f"earnings growth {eps}%")
+        elif eps > 0:
+            points["fundamentals"] += 2
+        elif eps < 0:
+            weaknesses.append(f"earnings falling {eps}%")
+    debt = fund.get("debt_to_equity_pct")
+    if debt is not None:
+        if debt < 50:
+            points["fundamentals"] += 6
+        elif debt < 100:
+            points["fundamentals"] += 4
+        elif debt < 200:
+            points["fundamentals"] += 1
+        else:
+            weaknesses.append(f"high debt to equity {debt}%")
+    peg = fund.get("peg_ratio")
+    fpe = fund.get("forward_pe")
+    tpe = fund.get("trailing_pe")
+    if peg is not None and 0 < peg < 1.5:
+        points["fundamentals"] += 11
+        strengths.append(f"PEG {peg} (low)")
+    elif peg is not None and 0 < peg < 2.5:
+        points["fundamentals"] += 7
+    elif fpe is not None and 0 < fpe < 20:
+        points["fundamentals"] += 6
+        strengths.append(f"forward P/E {fpe} (low)")
+    elif tpe is not None and 0 < tpe < 30:
+        points["fundamentals"] += 4
+    elif tpe is not None and tpe < 0:
+        weaknesses.append("negative earnings")
+
+    # Analyst view (max 15)
+    rec = str(fund.get("analyst_recommendation") or "").lower()
+    if rec == "strong_buy":
+        points["analyst"] += 9
+        strengths.append("analyst view: strong buy")
+    elif rec == "buy":
+        points["analyst"] += 7
+        strengths.append("analyst view: buy")
+    elif rec == "hold":
+        points["analyst"] += 3
+    elif rec in ("sell", "strong_sell"):
+        weaknesses.append("analyst view: " + rec.replace("_", " "))
+    target = fund.get("target_mean_price")
+    upside = None
+    if target and price:
+        upside = round((target / price - 1) * 100, 1)
+        if upside > 15:
+            points["analyst"] += 6
+            strengths.append(f"analyst target {upside}% above price")
+        elif upside > 5:
+            points["analyst"] += 4
+            strengths.append(f"analyst target {upside}% above price")
+        elif upside > 0:
+            points["analyst"] += 2
+        elif upside < -5:
+            weaknesses.append(f"analyst target {upside}% below price")
+
+    score = max(0, min(100, int(round(sum(points.values())))))
+    return {
+        "score": score,
+        "points": points,
+        "target_upside_pct": upside,
+        "strengths": strengths[:3],
+        "weaknesses": weaknesses[:3],
+    }
+
+
+def _sector_one(symbol):
+    """Fetch fundamentals and technicals for one symbol. Errors are kept, not raised."""
+    errors = []
+    fund = tech = None
+    try:
+        fund = get_fundamentals(symbol)
+    except Exception as exc:
+        errors.append(f"fundamentals: {exc}")
+    try:
+        tech = get_technicals(symbol)
+    except Exception as exc:
+        errors.append(f"technicals: {exc}")
+    return symbol, fund, tech, errors
+
+
+def rank_sector(sector, limit=5):
+    """Rank stocks in one sector by a data score (0-100). See SECTORS for the sector names."""
+    key = _resolve_sector(sector)
+    if not key:
+        return {
+            "error": f"unknown sector: {sector}",
+            "available_sectors": sorted(SECTORS),
+        }
+    symbols = SECTORS[key]
+    count = max(1, min(int(limit or 5), len(symbols)))
+
+    with ThreadPoolExecutor(max_workers=len(symbols)) as pool:
+        results = list(pool.map(_sector_one, symbols))
+
+    rows, skipped = [], []
+    for symbol, fund, tech, errors in results:
+        if fund is None and tech is None:
+            skipped.append({"symbol": symbol, "errors": errors})
+            continue
+        scored = _score_stock(fund, tech)
+        fund = fund or {}
+        tech = tech or {}
+        rows.append({
+            "symbol": symbol,
+            "name": fund.get("name"),
+            "price": tech.get("price"),
+            "score": scored["score"],
+            "points": scored["points"],
+            "analyst_recommendation": fund.get("analyst_recommendation"),
+            "target_upside_pct": scored["target_upside_pct"],
+            "trailing_pe": fund.get("trailing_pe"),
+            "forward_pe": fund.get("forward_pe"),
+            "peg_ratio": fund.get("peg_ratio"),
+            "rsi14": tech.get("rsi14"),
+            "change_20d_pct": tech.get("change_20d_pct"),
+            "change_60d_pct": tech.get("change_60d_pct"),
+            "above_sma200": tech.get("above_sma200"),
+            "strengths": scored["strengths"],
+            "weaknesses": scored["weaknesses"],
+        })
+
+    rows.sort(key=lambda row: (-row["score"], row["symbol"]))
+    ranking = [dict(row, rank=index) for index, row in enumerate(rows[:count], 1)]
+    try:
+        regime = get_market_regime().get("regime")
+    except Exception:
+        regime = None
+    return {
+        "sector": key,
+        "universe_size": len(symbols),
+        "top": count,
+        "market_regime": regime,
+        "ranking": ranking,
+        "skipped": skipped,
+        "note": "Score 0-100 from current trend, momentum, fundamentals and analyst data only. It is not a prediction and not a buy signal.",
+    }
+
+
 # Map the tool name the model uses -> the real Python function.
 TOOLS = {
     "get_market_regime": get_market_regime,
@@ -379,6 +661,7 @@ TOOLS = {
     "compare_tickers": compare_tickers,
     "get_fundamentals": get_fundamentals,
     "get_technicals": get_technicals,
+    "rank_sector": rank_sector,
 }
 
 
@@ -457,6 +740,18 @@ DECLARATIONS = [
                 "ticker": types.Schema(type=types.Type.STRING, description="Stock ticker, for example AMD"),
             },
             required=["ticker"],
+        ),
+    ),
+    types.FunctionDeclaration(
+        name="rank_sector",
+        description="Rank stocks in one sector by a data score from 0 to 100 (trend 35, momentum 15, fundamentals 35, analyst view 15). Sectors: defense, tech, semiconductors, banks, energy, healthcare, consumer, industrials. Use for questions like 'best defense stocks'.",
+        parameters=types.Schema(
+            type=types.Type.OBJECT,
+            properties={
+                "sector": types.Schema(type=types.Type.STRING, description="Sector name, for example defense"),
+                "limit": types.Schema(type=types.Type.INTEGER, description="How many top stocks to return, 1 to 8"),
+            },
+            required=["sector"],
         ),
     ),
 ]

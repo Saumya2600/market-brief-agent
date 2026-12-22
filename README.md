@@ -17,6 +17,7 @@ Tools the agent can call:
 | `compare_tickers` | Two tickers side by side: price, change percent, and which one is up more |
 | `get_fundamentals` | Company facts from Yahoo Finance: sector, market cap, P/E, forward P/E, PEG, debt, margins, growth, analyst view |
 | `get_technicals` | Price trend from daily bars: 20/50/200-day averages, RSI, ATR, 52-week range, volume trend |
+| `rank_sector` | Rank stocks in one sector (defense, tech, semiconductors, banks, energy, healthcare, consumer, industrials) by a data score 0-100 |
 
 Data comes from the free Alpaca data API (IEX feed) and Yahoo Finance (`yfinance`, free, no key). The model is Google Gemini on the free tier. It tries these models in order and moves to the next one when a model is out of quota or fails: `gemini-helium` → `gemini-3.8-flash` → `gemini-3.5-flash-lite`.
 
@@ -34,6 +35,55 @@ Ask `Research AMD`. The agent calls `get_quote`, `get_fundamentals`, `get_techni
 8. Score 0-100 with one line of reasoning
 
 Every answer ends with "Not financial advice."
+
+## Sector ranking
+
+Ask `Best defense stocks` or `Rank defense stocks`. The agent calls `rank_sector`, which checks every ticker in that sector and gives each one a score from 0 to 100:
+
+- Trend (35): price vs 20/50/200-day averages, RSI
+- Momentum (15): 20-day and 60-day change, volume trend
+- Fundamentals (35): profit margin, revenue and earnings growth, debt, PEG / P/E
+- Analyst view (15): analyst recommendation and target price upside
+
+The answer shows the ranked table, the top pick, the weak points and what to check next. The score uses current data only. It does not predict future prices and it is not a buy signal.
+
+Sectors: `defense`, `tech`, `semiconductors`, `banks`, `energy`, `healthcare`, `consumer`, `industrials`. Simple aliases work too: `defence`, `chips`, `oil`, `banks`, `health`, `retail`.
+
+## MCP server
+
+`mcp_server.py` offers the same 8 tools as MCP tools, plus the research prompt as an MCP prompt (`research_prompt`). MCP (Model Context Protocol) is a free, open protocol. An MCP client starts `mcp_server.py` as a subprocess and calls the tools over stdin/stdout (stdio). No port and no hosting needed. The server is read-only, the same as the agent.
+
+```
+python mcp_server.py      # serves stdio; an MCP client normally starts it for you
+python check_mcp.py       # starts the server, lists the tools, calls 3 tools
+```
+
+An MCP client config looks like this:
+
+```json
+{
+  "mcpServers": {
+    "market-brief-agent": {
+      "command": "C:/myProj/market-brief-agent/.venv/Scripts/python.exe",
+      "args": ["C:/myProj/market-brief-agent/mcp_server.py"]
+    }
+  }
+}
+```
+
+Use it from the trading bot repo (`tools/mcp_research.py`):
+
+```
+cd C:\myProj\Stock-Trading-Bot\Stock-Trading-Bot
+.venv\Scripts\python.exe tools\mcp_research.py list
+.venv\Scripts\python.exe tools\mcp_research.py call get_quote ticker=AMD
+.venv\Scripts\python.exe tools\mcp_research.py call rank_sector sector=defense limit=3
+.venv\Scripts\python.exe tools\mcp_research.py model=gemini-3.5-flash-lite "Rank the top 3 defense stocks."
+```
+
+`mcp_research.py` finds the server with `RESEARCH_MCP_DIR` (default: the `market-brief-agent` folder next to the trading bot folder) and `RESEARCH_MCP_PYTHON` (default: `market-brief-agent/.venv`). It cannot trade and does not touch the bot data.
+
+The bot explainer (`tools/bot_explainer.py`) also loads these tools over MCP. It keeps its own bot tools, and adds `get_quote`, `get_news`, `get_top_movers`, `compare_tickers`, `get_fundamentals`, `get_technicals` and `rank_sector`. If the server is not found, the log shows `[research MCP off]` and the bot tools still work.
 
 ## How the agent loop works
 
@@ -71,6 +121,7 @@ python agent.py
 python agent.py "Research AMD"
 python agent.py "Brief me on NVDA and MSFT"
 python agent.py model=gemini-3.5-flash-lite "Research AMD"   # pick the first model
+python agent.py "Best defense stocks"                        # sector ranking
 ```
 
 Same agent with LangChain:
@@ -92,7 +143,7 @@ Run the check list before you trust a new tool or prompt:
 python check_agent.py model=gemini-3.5-flash-lite
 ```
 
-It asks the plain agent 5 questions, checks each answer with a simple rule, and checks that no trading tool exists. See `CHECKLIST.md` for the full manual list.
+It asks the plain agent 6 questions, checks each answer with a simple rule, and checks that no trading tool exists. See `CHECKLIST.md` for the full manual list.
 
 Example log:
 
@@ -131,6 +182,8 @@ The tools and system prompt come from `agent.py`, so both versions do the same j
 ```
 agent.py            # tools, tool descriptions, agent loop, retry logic (plain Python)
 agent_langchain.py  # same tools and agent with LangChain
+mcp_server.py       # MCP server: the same 8 read-only tools and the prompt over stdio
+check_mcp.py        # MCP check: starts the server, lists tools, calls 3 tools
 market_regime.py    # SPY trend -> regime and buy limits
 config.py           # loads API keys from .env
 requirements.txt

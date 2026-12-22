@@ -107,6 +107,15 @@ def get_technicals(ticker: str) -> dict:
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
+@tool
+def rank_sector(sector: str, limit: int = 5) -> dict:
+    """Rank stocks in one sector by a data score 0-100. Sectors: defense, tech, semiconductors, banks, energy, healthcare, consumer, industrials. Limit is 1 to 8."""
+    try:
+        return plain.rank_sector(sector, limit)
+    except Exception as exc:
+        return {"error": f"{type(exc).__name__}: {exc}"}
+
+
 TOOLS = [
     get_market_regime,
     get_quote,
@@ -115,6 +124,7 @@ TOOLS = [
     compare_tickers,
     get_fundamentals,
     get_technicals,
+    rank_sector,
 ]
 
 

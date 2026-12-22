@@ -55,6 +55,16 @@ import agent as plain
 
 WEBSITE = "https://github.com/Saumya2600/market-brief-agent"
 
+
+def wants_http() -> bool:
+    """True when the server must use Streamable HTTP instead of stdio."""
+    if "--http" in sys.argv[1:]:
+        return True
+    return os.getenv("MCP_TRANSPORT", "").strip().lower() in ("http", "streamable-http")
+
+
+HTTP_MODE = wants_http()
+
 mcp = FastMCP(
     "market-brief-agent",
     instructions=(
@@ -63,6 +73,13 @@ mcp = FastMCP(
     ),
     website_url=WEBSITE,
     log_level="WARNING",  # keep stderr quiet; stdout is the MCP channel
+    # HTTP mode is public behind HTTPS (for example Render). The MCP SDK adds a
+    # localhost-only Host check when host is 127.0.0.1, which would reject the
+    # public domain with 421; host 0.0.0.0 turns that local check off.
+    host=os.getenv("MCP_HOST", "0.0.0.0") if HTTP_MODE else "127.0.0.1",
+    port=int(os.getenv("PORT", "8000")),
+    stateless_http=HTTP_MODE,
+    json_response=HTTP_MODE,
 )
 
 
@@ -152,22 +169,11 @@ async def health(request):
     })
 
 
-def wants_http() -> bool:
-    """True when the server must use Streamable HTTP instead of stdio."""
-    if "--http" in sys.argv[1:]:
-        return True
-    return os.getenv("MCP_TRANSPORT", "").strip().lower() in ("http", "streamable-http")
-
-
 if __name__ == "__main__":
-    if wants_http():
+    if HTTP_MODE:
         # Remote mode: public HTTPS behind a host (for example Render).
         # Stateless JSON replies keep it simple and robust when a free host
         # restarts the process or a client reconnects.
-        mcp.settings.host = os.getenv("MCP_HOST", "0.0.0.0")
-        mcp.settings.port = int(os.getenv("PORT", "8000"))
-        mcp.settings.stateless_http = True
-        mcp.settings.json_response = True
         mcp.run(transport="streamable-http")
     else:
         mcp.run()  # stdio transport by default

@@ -12,7 +12,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://REPLACE-ME.onrender.com/mcp"
+      "url": "https://market-brief-agent.onrender.com/mcp"
     }
   ]
 }

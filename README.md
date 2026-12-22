@@ -96,7 +96,7 @@ The bot explainer (`tools/bot_explainer.py`) also loads these tools over MCP. It
 1. Push this repo to GitHub.
 2. In Render, choose **New → Blueprint**, connect this repo, and apply `render.yaml`.
 3. Enter `ALPACA_API_KEY` and `ALPACA_SECRET_KEY` in the Render settings. `GOOGLE_API_KEY` is not needed.
-4. After deploy, open the service URL. `GET /` returns `status: ok`. The MCP URL is `https://<service>.onrender.com/mcp`.
+4. After deploy, open the service URL. `GET /` returns `status: ok`. The MCP URL is `https://market-brief-agent.onrender.com/mcp`.
 
 Free Render services sleep when idle. The first call after a sleep is slow (cold start). There is no login on the HTTP mode, because the tools are read-only and use public data. Anyone with the URL can call them with the host's free API quota.
 

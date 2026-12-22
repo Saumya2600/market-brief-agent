@@ -51,11 +51,15 @@ Sectors: `defense`, `tech`, `semiconductors`, `banks`, `energy`, `healthcare`, `
 
 ## MCP server
 
-`mcp_server.py` offers the same 8 tools as MCP tools, plus the research prompt as an MCP prompt (`research_prompt`). MCP (Model Context Protocol) is a free, open protocol. An MCP client starts `mcp_server.py` as a subprocess and calls the tools over stdin/stdout (stdio). No port and no hosting needed. The server is read-only, the same as the agent.
+`mcp_server.py` offers the same 8 tools as MCP tools, plus the research prompt as an MCP prompt (`research_prompt`). MCP (Model Context Protocol) is a free, open protocol. An MCP client starts `mcp_server.py` as a subprocess and calls the tools over stdin/stdout (stdio). No port and no hosting needed. The server is read-only, the same as the agent. Each tool has a title and safety hints: read-only, not destructive, idempotent, and open-world (it reads outside data).
+
+It can also run as a remote server over Streamable HTTP. That is the transport remote clients (Claude web, Grok, ChatGPT, Gemini) use. The endpoint is `/mcp`; `GET /` is a small health check.
 
 ```
-python mcp_server.py      # serves stdio; an MCP client normally starts it for you
-python check_mcp.py       # starts the server, lists the tools, calls 3 tools
+python mcp_server.py                 # serves stdio; an MCP client normally starts it for you
+python mcp_server.py --http          # Streamable HTTP at http://127.0.0.1:8000/mcp
+PORT=8765 python mcp_server.py --http
+python check_mcp.py                  # starts the server, lists the tools, calls 3 tools
 ```
 
 An MCP client config looks like this:
@@ -84,6 +88,34 @@ cd C:\myProj\Stock-Trading-Bot\Stock-Trading-Bot
 `mcp_research.py` finds the server with `RESEARCH_MCP_DIR` (default: the `market-brief-agent` folder next to the trading bot folder) and `RESEARCH_MCP_PYTHON` (default: `market-brief-agent/.venv`). It cannot trade and does not touch the bot data.
 
 The bot explainer (`tools/bot_explainer.py`) also loads these tools over MCP. It keeps its own bot tools, and adds `get_quote`, `get_news`, `get_top_movers`, `compare_tickers`, `get_fundamentals`, `get_technicals` and `rank_sector`. If the server is not found, the log shows `[research MCP off]` and the bot tools still work.
+
+### Remote MCP server (free hosting on Render)
+
+`render.yaml` defines a free Render web service that runs `python mcp_server.py --http`.
+
+1. Push this repo to GitHub.
+2. In Render, choose **New → Blueprint**, connect this repo, and apply `render.yaml`.
+3. Enter `ALPACA_API_KEY` and `ALPACA_SECRET_KEY` in the Render settings. `GOOGLE_API_KEY` is not needed.
+4. After deploy, open the service URL. `GET /` returns `status: ok`. The MCP URL is `https://<service>.onrender.com/mcp`.
+
+Free Render services sleep when idle. The first call after a sleep is slow (cold start). There is no login on the HTTP mode, because the tools are read-only and use public data. Anyone with the URL can call them with the host's free API quota.
+
+Add the URL as a custom connector in Claude (Customize → Connectors → Add → Add custom connector), Grok (`grok.com/connectors` → New Connector → Custom), or Gemini (Connected Apps).
+
+### Official MCP Registry
+
+`server.json` is the registry entry for the remote server. After you know the Render URL, set it in `server.json` under `remotes`, then publish:
+
+```
+mcp-publisher login github
+mcp-publisher publish
+```
+
+Install `mcp-publisher` from https://modelcontextprotocol.io/registry/quickstart. The name `io.github.Saumya2600/market-brief-agent` is proven by your GitHub login. Check it with:
+
+```
+curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.Saumya2600/market-brief-agent"
+```
 
 ## How the agent loop works
 
@@ -182,8 +214,10 @@ The tools and system prompt come from `agent.py`, so both versions do the same j
 ```
 agent.py            # tools, tool descriptions, agent loop, retry logic (plain Python)
 agent_langchain.py  # same tools and agent with LangChain
-mcp_server.py       # MCP server: the same 8 read-only tools and the prompt over stdio
+mcp_server.py       # MCP server: the same 8 read-only tools and the prompt (stdio or HTTP)
 check_mcp.py        # MCP check: starts the server, lists tools, calls 3 tools
+render.yaml         # free Render web service for the Streamable HTTP MCP server
+server.json         # Official MCP Registry entry for the remote server
 market_regime.py    # SPY trend -> regime and buy limits
 config.py           # loads API keys from .env
 requirements.txt

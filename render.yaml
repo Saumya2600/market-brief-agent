@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: market-brief-agent
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python mcp_server.py --http
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.3
+      # Free Alpaca market data keys. Set the values in the Render dashboard;
+      # never commit them. GOOGLE_API_KEY is not needed by the MCP server.
+      - key: ALPACA_API_KEY
+        sync: false
+      - key: ALPACA_SECRET_KEY
+        sync: false

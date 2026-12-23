@@ -59,7 +59,7 @@ def get_quote(ticker: str) -> dict:
     try:
         return plain.get_quote(ticker)
     except Exception as exc:  # same as the plain version: send the error to the model
-        return {"error": f"{type(exc).__name__}: {exc}"}
+        return {"error": plain._error_text(exc)}
 
 
 @tool
@@ -68,7 +68,7 @@ def get_news(ticker: str, limit: int = 3) -> dict:
     try:
         return plain.get_news(ticker, limit)
     except Exception as exc:
-        return {"error": f"{type(exc).__name__}: {exc}"}
+        return {"error": plain._error_text(exc)}
 
 
 @tool
@@ -77,7 +77,7 @@ def get_top_movers(limit: int = 5) -> dict:
     try:
         return plain.get_top_movers(limit)
     except Exception as exc:
-        return {"error": f"{type(exc).__name__}: {exc}"}
+        return {"error": plain._error_text(exc)}
 
 
 @tool
@@ -86,7 +86,7 @@ def compare_tickers(ticker_a: str, ticker_b: str) -> dict:
     try:
         return plain.compare_tickers(ticker_a, ticker_b)
     except Exception as exc:
-        return {"error": f"{type(exc).__name__}: {exc}"}
+        return {"error": plain._error_text(exc)}
 
 
 @tool
@@ -95,7 +95,7 @@ def get_fundamentals(ticker: str) -> dict:
     try:
         return plain.get_fundamentals(ticker)
     except Exception as exc:
-        return {"error": f"{type(exc).__name__}: {exc}"}
+        return {"error": plain._error_text(exc)}
 
 
 @tool
@@ -104,7 +104,7 @@ def get_technicals(ticker: str) -> dict:
     try:
         return plain.get_technicals(ticker)
     except Exception as exc:
-        return {"error": f"{type(exc).__name__}: {exc}"}
+        return {"error": plain._error_text(exc)}
 
 
 @tool
@@ -113,7 +113,25 @@ def rank_sector(sector: str, limit: int = 5) -> dict:
     try:
         return plain.rank_sector(sector, limit)
     except Exception as exc:
-        return {"error": f"{type(exc).__name__}: {exc}"}
+        return {"error": plain._error_text(exc)}
+
+
+@tool
+def get_research_brief(ticker: str) -> dict:
+    """Get a full research brief for one stock in one call: market regime, price snapshot, fundamentals, technicals, recent news and a data score 0-100."""
+    try:
+        return plain.get_research_brief(ticker)
+    except Exception as exc:
+        return {"error": plain._error_text(exc)}
+
+
+@tool
+def get_watchlist_snapshot(tickers: list[str] | str | None = None) -> dict:
+    """Get a price snapshot for several stocks in one call: price, change percent and day range for each. Up to 20 tickers. Leave empty for a default watchlist."""
+    try:
+        return plain.get_watchlist_snapshot(tickers)
+    except Exception as exc:
+        return {"error": plain._error_text(exc)}
 
 
 TOOLS = [
@@ -125,6 +143,8 @@ TOOLS = [
     get_fundamentals,
     get_technicals,
     rank_sector,
+    get_research_brief,
+    get_watchlist_snapshot,
 ]
 
 

@@ -90,6 +90,11 @@ async def run():
                 result.get("regime") in ("bull", "caution", "bear", "unknown"),
                 f"regime={result.get('regime')}",
             ))
+            checks.append((
+                "as_of and source on regime",
+                bool(result.get("as_of")) and bool(result.get("source")),
+                f"as_of={result.get('as_of')} source={result.get('source')}",
+            ))
 
             result = _data(await session.call_tool("get_quote", {"ticker": "AMD"}))
             checks.append((
@@ -97,12 +102,78 @@ async def run():
                 result.get("symbol") == "AMD" and result.get("price") is not None,
                 f"AMD price={result.get('price')}",
             ))
+            checks.append((
+                "as_of and source on quote",
+                bool(result.get("as_of")) and bool(result.get("source")),
+                f"as_of={result.get('as_of')} source={result.get('source')}",
+            ))
 
             result = _data(await session.call_tool("get_quote", {"ticker": "ZZZZ"}))
             checks.append((
                 "bad ticker error",
                 "error" in result or result.get("price") is None,
                 str(result.get("error") or "price is None")[:100],
+            ))
+
+            result = _data(await session.call_tool("get_quote", {"ticker": "not a ticker!"}))
+            checks.append((
+                "plain bad ticker text",
+                "not a valid ticker" in str(result.get("error", "")),
+                str(result.get("error"))[:100],
+            ))
+
+            result = _data(await session.call_tool("get_news", {"ticker": "AMD", "limit": 99}))
+            checks.append((
+                "limit clamped",
+                "error" not in result and len(result.get("headlines") or []) <= 5,
+                f"headlines={len(result.get('headlines') or [])}",
+            ))
+
+            result = _data(await session.call_tool("rank_sector", {"sector": "space"}))
+            checks.append((
+                "bad sector text",
+                "Pick one of" in str(result.get("error", "")),
+                str(result.get("error"))[:100],
+            ))
+
+            result = _data(await session.call_tool("get_research_brief", {"ticker": "AMD"}))
+            brief_ok = (
+                "error" not in result
+                and result.get("symbol") == "AMD"
+                and isinstance(result.get("snapshot"), dict)
+                and isinstance(result.get("technicals"), dict)
+                and isinstance(result.get("market_regime"), dict)
+                and result.get("as_of")
+                and result.get("source")
+            )
+            checks.append((
+                "get_research_brief",
+                brief_ok,
+                f"score={result.get('data_score')} keys={len(result)} news={len(result.get('news') or [])}",
+            ))
+
+            result = _data(await session.call_tool("get_watchlist_snapshot", {"tickers": ["AMD", "NVDA", "not a ticker!"]}))
+            rows = result.get("rows") or []
+            rows_ok = (
+                len(rows) == 3
+                and rows[0].get("symbol") == "AMD"
+                and rows[0].get("price") is not None
+                and "error" in rows[2]
+                and bool(result.get("as_of"))
+                and bool(result.get("source"))
+            )
+            checks.append((
+                "get_watchlist_snapshot",
+                rows_ok,
+                f"rows={len(rows)} rising={result.get('rising')} falling={result.get('falling')}",
+            ))
+
+            result = _data(await session.call_tool("get_watchlist_snapshot", {}))
+            checks.append((
+                "watchlist default",
+                len(result.get("rows") or []) == len(plain.DEFAULT_WATCHLIST)
+                and result.get("default_watchlist") is True,
+                f"rows={len(result.get('rows') or [])}",
             ))
 
     failures = 0

@@ -10,7 +10,7 @@ Ready-to-post text and the directory steps for the market-brief-agent MCP server
 
 Name: Market Brief Agent
 
-Description: Read-only stock research MCP server. Quotes, news, fundamentals, technicals, sector ranks and a market regime from SPY. No API key, no signup, no order tool.
+Description: Read-only stock research MCP server. One-call research brief, watchlist snapshot, quotes, news, fundamentals, technicals, sector ranks and a market regime from SPY. No API key, no signup, no order tool.
 
 Tags: stocks, finance, market-data, research, read-only
 
@@ -54,7 +54,7 @@ Record with Xbox Game Bar (Win + G) or the Snipping Tool (Win + Shift + R). Cut 
 
 Most stock MCP servers wrap one price API. Mine is the research brain of a real trading bot, now public and free.
 
-8 read-only tools: quotes, news, fundamentals, technicals, sector ranks, market regime.
+10 read-only tools: research brief in one call, watchlist snapshot, quotes, news, fundamentals, technicals, sector ranks, market regime.
 No API key. No signup. No order tool. It cannot trade.
 
 Add this URL as a connector in Claude, Grok or Gemini:
@@ -67,7 +67,7 @@ Try it and tell me which tool you want next. Not financial advice.
 
 I made my trading bot's research brain public as an MCP server.
 
-8 read-only tools. Market regime + sector ranks. No API key. No signup. No order tool.
+10 read-only tools. One-call research brief, watchlist snapshot, market regime + sector ranks. No API key. No signup. No order tool.
 
 Add it in Claude, Grok or Gemini:
 https://market-brief-agent.onrender.com/mcp
@@ -82,7 +82,7 @@ Body:
 I built a stock research agent for my own trading bot. I turned its tools into a remote MCP server and published it in the Official MCP Registry. It is free and has no auth.
 
 - Streamable HTTP at https://market-brief-agent.onrender.com/mcp
-- 8 read-only tools: market regime from SPY, quote, news, top movers, compare, fundamentals, technicals, sector rank
+- 10 read-only tools: research brief in one call, watchlist snapshot, market regime from SPY, quote, news, top movers, compare, fundamentals, technicals, sector rank
 - Safety hints on every tool (readOnlyHint, destructiveHint false, idempotentHint, openWorldHint)
 - No order tool. It cannot trade.
 - Source: https://github.com/Saumya2600/market-brief-agent
@@ -102,7 +102,7 @@ https://market-brief-agent.onrender.com/mcp
 
 Try: "Get the market regime and a quote for AMD."
 
-What it does: market regime (bull / caution / bear from SPY), stock quote, news, top movers, compare two tickers, fundamentals, technicals, and sector rank. All read-only. There is no order tool and no login.
+What it does: market regime (bull / caution / bear from SPY), stock quote, news, top movers, compare two tickers, fundamentals, technicals, sector rank, a one-call research brief, and a watchlist snapshot. All read-only. There is no order tool and no login.
 
 The free host sleeps when idle, so the first call can take up to 50 seconds. Source and details: https://github.com/Saumya2600/market-brief-agent. Not financial advice.
 
@@ -115,7 +115,7 @@ Title: Show HN: Read-only stock research MCP server, free and no API key
 Body:
 I built a stock research agent for a trading bot side project. I exposed its tools over MCP as a remote Streamable HTTP server and listed it in the Official MCP Registry.
 
-It has 8 read-only tools: market regime from SPY, quote, news, top movers, compare two tickers, fundamentals, technicals, and sector rank. Every tool carries read-only annotations. There is no order tool. The host is a free Render service, so the first request after idle can take up to 50 seconds. Data comes from the free Alpaca and Yahoo Finance APIs.
+It has 10 read-only tools: research brief in one call, watchlist snapshot, market regime from SPY, quote, news, top movers, compare two tickers, fundamentals, technicals, and sector rank. Every tool carries read-only annotations. There is no order tool. The host is a free Render service, so the first request after idle can take up to 50 seconds. Data comes from the free Alpaca and Yahoo Finance APIs.
 
 Code: https://github.com/Saumya2600/market-brief-agent
 Endpoint: https://market-brief-agent.onrender.com/mcp
@@ -131,7 +131,7 @@ My trading bot has a research agent that checks the market regime, quotes, funda
 
 Then cover, in short sections:
 1. Why read-only: no order tool, safety hints on each tool, public data only.
-2. The 8 tools and what each returns.
+2. The 10 tools and what each returns.
 3. How the server works: stdio by default, `--http` for Streamable HTTP, stateless JSON, one health route.
 4. The two problems I hit: a 421 Invalid Host header on Render, and a free host that sleeps.
 5. How to connect it: the URL and one example prompt.
@@ -141,4 +141,4 @@ End with: Try it and reply with the tool you want next. Not financial advice.
 
 ### MCP Discord (one short message)
 
-I published a free read-only stock research MCP server: market regime, quotes, fundamentals, technicals, sector ranks. Streamable HTTP, no auth, no order tool. Endpoint: https://market-brief-agent.onrender.com/mcp — source: https://github.com/Saumya2600/market-brief-agent. First call after idle can take up to 50s (free host). Feedback welcome.
+I published a free read-only stock research MCP server: one-call research brief, watchlist snapshot, market regime, quotes, fundamentals, technicals, sector ranks. Streamable HTTP, no auth, no order tool. Endpoint: https://market-brief-agent.onrender.com/mcp — source: https://github.com/Saumya2600/market-brief-agent. First call after idle can take up to 50s (free host). Feedback welcome.

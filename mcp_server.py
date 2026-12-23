@@ -3,10 +3,13 @@
 MCP (Model Context Protocol) is a free, open protocol. It lets one program
 offer tools to another program (an MCP client) in a standard way.
 
-This file exposes the same 8 read-only tools from agent.py as MCP tools:
+This file exposes the same 10 read-only tools from agent.py as MCP tools:
 
   get_market_regime, get_quote, get_news, get_top_movers,
-  compare_tickers, get_fundamentals, get_technicals, rank_sector
+  compare_tickers, get_fundamentals, get_technicals, rank_sector,
+  get_research_brief, get_watchlist_snapshot
+
+Every tool reply has "as_of" (UTC time) and "source" (where the data came from).
 
 It also exposes the research note system prompt as an MCP prompt:
 research_prompt.
@@ -114,7 +117,7 @@ def _safe(func, *args):
     try:
         return func(*args)
     except Exception as exc:  # same as the plain agent: send the error, do not crash
-        return {"error": f"{type(exc).__name__}: {exc}"}
+        return {"error": plain._error_text(exc)}
 
 
 # How long one tool result stays in memory, in seconds.
@@ -128,6 +131,8 @@ CACHE_TTL_BY_TOOL = {
     "get_technicals": 300,
     "rank_sector": 300,
     "get_fundamentals": 1800,
+    "get_research_brief": 60,
+    "get_watchlist_snapshot": 30,
 }
 CACHE_MAX_ITEMS = 1000
 
@@ -148,13 +153,22 @@ _cache = {}
 _cache_lock = threading.Lock()
 
 
+def _cache_key(value):
+    """Make a cache key part hashable, so a list of tickers can be a key."""
+    if isinstance(value, (list, tuple)):
+        return tuple(_cache_key(item) for item in value)
+    if isinstance(value, dict):
+        return tuple(sorted((str(k), _cache_key(v)) for k, v in value.items()))
+    return value
+
+
 def _cached(func, *args) -> dict:
     """Return a recent result for the same tool and arguments, or run the tool.
 
     Errors are not cached, so a failed upstream call is retried on the next call.
     """
     ttl = CACHE_TTL_BY_TOOL.get(func.__name__, CACHE_TTL_SECONDS)
-    key = (func.__name__, args)
+    key = (func.__name__, tuple(_cache_key(arg) for arg in args))
     now = time.monotonic()
     with _cache_lock:
         hit = _cache.get(key)
@@ -294,6 +308,18 @@ def get_technicals(ticker: str) -> dict:
 def rank_sector(sector: str, limit: int = 5) -> dict:
     """Rank stocks in one sector by a data score 0-100. Sectors: defense, tech, semiconductors, banks, energy, healthcare, consumer, industrials. Limit is 1 to 8."""
     return _cached(plain.rank_sector, sector, limit)
+
+
+@mcp.tool(title="Get Research Brief", annotations=_read_only("Get Research Brief"))
+def get_research_brief(ticker: str) -> dict:
+    """Get a full research brief for one stock in one call: market regime, price snapshot, fundamentals, technicals, recent news and a data score 0-100. The score is not a prediction or a buy signal."""
+    return _cached(plain.get_research_brief, ticker)
+
+
+@mcp.tool(title="Get Watchlist Snapshot", annotations=_read_only("Get Watchlist Snapshot"))
+def get_watchlist_snapshot(tickers: list[str] | str | None = None) -> dict:
+    """Get a price snapshot for several stocks in one call: price, change percent and day range for each. Up to 20 tickers. Leave empty for a default watchlist of 8 large US stocks."""
+    return _cached(plain.get_watchlist_snapshot, tickers)
 
 
 @mcp.prompt()

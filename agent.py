@@ -55,6 +55,8 @@ When the user asks you to research a stock (for example "Research AMD"), call ge
 7. Risks and what to check next.
 8. Score: a number from 0 to 100 with one line of reasoning.
 If the user asks for a quick brief, a comparison, a top movers list or any other short answer, give the short version with the same tools.
+To get all facts for one stock in one step, call get_research_brief(ticker). It returns the market regime, snapshot, fundamentals, technicals, news and a data score in one reply.
+For a list of stocks or a watchlist, call get_watchlist_snapshot(tickers). It returns one row per ticker.
 When the user asks which stocks in a sector are good, or asks to rank a sector (for example "best defense stocks" or "rank defense stocks"), call rank_sector with the sector name. Then write:
 1. Market context: the regime in one line.
 2. A ranked table: rank, ticker, price, score out of 100, and one short reason.
@@ -78,10 +80,39 @@ def _alpaca_headers():
 
 
 def clean_symbol(ticker):
-    symbol = str(ticker or "").strip().upper()
+    if ticker is None or str(ticker).strip() == "":
+        raise ValueError("ticker is missing. Use a stock symbol, for example AMD.")
+    symbol = str(ticker).strip().upper()
     if not SYMBOL_RE.match(symbol):
-        raise ValueError(f"bad ticker symbol: {ticker!r}")
+        raise ValueError(
+            f"not a valid ticker: {ticker!r}. Use 1 to 10 letters, for example AMD or BRK.B."
+        )
     return symbol
+
+
+def _whole(value, default):
+    """Turn a limit into a whole number. Text that is not a number uses the default."""
+    if isinstance(value, bool):
+        return default
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def _clamp(value, default, low, high):
+    """Keep a limit inside low..high. A missing or odd value uses the default."""
+    return max(low, min(_whole(value, default), high))
+
+
+def _error_text(exc):
+    """Short, plain words for an error, so a user or model can read it."""
+    if isinstance(exc, requests.RequestException):
+        return "the data provider did not answer. Try again in a moment."
+    text = str(exc).strip()
+    if isinstance(exc, (ValueError, RuntimeError)) and text:
+        return text
+    return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
 
 
 def get_market_regime():
@@ -134,7 +165,7 @@ def get_quote(ticker):
 def get_news(ticker, limit=3):
     """Recent news headlines for one ticker from Alpaca's free news API."""
     symbol = clean_symbol(ticker)
-    count = max(1, min(int(limit or 3), 5))
+    count = _clamp(limit, 3, 1, 5)
     res = requests.get(
         "https://data.alpaca.markets/v1beta1/news",
         params={"symbols": symbol, "limit": count, "sort": "desc"},
@@ -160,7 +191,7 @@ def get_news(ticker, limit=3):
 
 def get_top_movers(limit=5):
     """Top gaining and losing US stocks today from Alpaca's free screener."""
-    count = max(1, min(int(limit or 5), 10))
+    count = _clamp(limit, 5, 1, 10)
     res = requests.get(
         "https://data.alpaca.markets/v1beta1/screener/stocks/movers",
         params={"top": count},
@@ -598,12 +629,15 @@ def rank_sector(sector, limit=5):
     """Rank stocks in one sector by a data score (0-100). See SECTORS for the sector names."""
     key = _resolve_sector(sector)
     if not key:
+        given = str(sector or "").strip() or "(empty)"
         return {
-            "error": f"unknown sector: {sector}",
+            "error": (
+                f"unknown sector: {given}. Pick one of: {', '.join(sorted(SECTORS))}."
+            ),
             "available_sectors": sorted(SECTORS),
         }
     symbols = SECTORS[key]
-    count = max(1, min(int(limit or 5), len(symbols)))
+    count = _clamp(limit, 5, 1, len(symbols))
 
     with ThreadPoolExecutor(max_workers=len(symbols)) as pool:
         results = list(pool.map(_sector_one, symbols))
@@ -652,6 +686,184 @@ def rank_sector(sector, limit=5):
     }
 
 
+def get_research_brief(ticker):
+    """One-call research brief for one stock: market regime, snapshot, fundamentals, technicals, news and a data score."""
+    symbol = clean_symbol(ticker)
+    errors = []
+
+    def step(label, func, *args):
+        try:
+            return func(*args)
+        except Exception as exc:
+            errors.append(f"{label}: {_error_text(exc)}")
+            return None
+
+    regime = step("market regime", get_market_regime)
+    quote = step("quote", get_quote, symbol)
+    fundamentals = step("fundamentals", get_fundamentals, symbol)
+    technicals = step("technicals", get_technicals, symbol)
+    news = step("news", get_news, symbol, 3)
+
+    if quote is None and fundamentals is None and technicals is None:
+        return {
+            "symbol": symbol,
+            "error": f"no data found for {symbol}. " + "; ".join(errors),
+            "errors": errors,
+        }
+
+    snapshot = None
+    if quote is not None:
+        snapshot = {
+            "price": quote.get("price"),
+            "change_pct": quote.get("change_pct"),
+            "previous_close": quote.get("previous_close"),
+            "day_high": quote.get("day_high"),
+            "day_low": quote.get("day_low"),
+            "as_of": quote.get("as_of"),
+        }
+    brief = {
+        "symbol": symbol,
+        "market_regime": regime,
+        "snapshot": snapshot,
+        "fundamentals": fundamentals,
+        "technicals": technicals,
+        "news": (news or {}).get("headlines") if news else None,
+    }
+    if fundamentals is not None or technicals is not None:
+        scored = _score_stock(fundamentals, technicals)
+        brief.update({
+            "data_score": scored["score"],
+            "score_points": scored["points"],
+            "target_upside_pct": scored["target_upside_pct"],
+            "strengths": scored["strengths"],
+            "weaknesses": scored["weaknesses"],
+        })
+    else:
+        brief["data_score"] = None
+    brief["errors"] = errors
+    brief["note"] = (
+        "Data score 0-100 from current trend, momentum, fundamentals and analyst data only. "
+        "It is not a prediction and not a buy signal. Not financial advice."
+    )
+    return brief
+
+
+# Used by get_watchlist_snapshot when the caller gives no tickers.
+DEFAULT_WATCHLIST = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AMD"]
+WATCHLIST_MAX = 20
+
+
+def _parse_tickers(tickers):
+    """Turn a list or comma-separated text into a clean list of ticker strings."""
+    if isinstance(tickers, str):
+        # Free text: split on commas, spaces or semicolons.
+        parts = re.split(r"[,\s;]+", tickers)
+    elif isinstance(tickers, (list, tuple, set)):
+        # A list: each item is one ticker. A bad item stays one error row.
+        parts = [str(item) for item in tickers]
+    else:
+        parts = []
+    symbols = []
+    for part in parts:
+        symbol = part.strip().upper()
+        if symbol and symbol not in symbols:
+            symbols.append(symbol)
+    return symbols
+
+
+def _watchlist_one(symbol):
+    """Quote snapshot for one symbol. A bad ticker becomes an error row, not a crash."""
+    try:
+        quote = get_quote(symbol)
+    except Exception as exc:
+        return {"symbol": symbol, "error": _error_text(exc)}
+    return {
+        "symbol": quote.get("symbol"),
+        "price": quote.get("price"),
+        "change_pct": quote.get("change_pct"),
+        "previous_close": quote.get("previous_close"),
+        "day_high": quote.get("day_high"),
+        "day_low": quote.get("day_low"),
+        "as_of": quote.get("as_of"),
+    }
+
+
+def get_watchlist_snapshot(tickers=None):
+    """Snapshot for a list of tickers in one call: price, change percent and day range for each. Up to 20 tickers. Empty uses a default watchlist."""
+    symbols = _parse_tickers(tickers)
+    used_default = not symbols
+    if used_default:
+        symbols = list(DEFAULT_WATCHLIST)
+    truncated = len(symbols) > WATCHLIST_MAX
+    symbols = symbols[:WATCHLIST_MAX]
+    with ThreadPoolExecutor(max_workers=min(8, len(symbols))) as pool:
+        rows = list(pool.map(_watchlist_one, symbols))
+    known = [row for row in rows if "error" not in row and row.get("change_pct") is not None]
+    return {
+        "count": len(rows),
+        "rising": sum(1 for row in known if row["change_pct"] > 0),
+        "falling": sum(1 for row in known if row["change_pct"] < 0),
+        "unchanged": sum(1 for row in known if row["change_pct"] == 0),
+        "default_watchlist": used_default,
+        "truncated": truncated,
+        "max_tickers": WATCHLIST_MAX,
+        "rows": rows,
+    }
+
+
+# Where each tool gets its data. Every reply carries this as "source".
+TOOL_SOURCES = {
+    "get_market_regime": "Alpaca IEX daily bars (SPY)",
+    "get_quote": "Alpaca IEX snapshot",
+    "get_news": "Alpaca news API",
+    "get_top_movers": "Alpaca IEX screener",
+    "compare_tickers": "Alpaca IEX snapshot",
+    "get_fundamentals": "Yahoo Finance (yfinance)",
+    "get_technicals": "Alpaca IEX daily bars",
+    "rank_sector": "Alpaca IEX bars and Yahoo Finance (yfinance)",
+    "get_research_brief": "Alpaca IEX and Yahoo Finance (yfinance)",
+    "get_watchlist_snapshot": "Alpaca IEX snapshot",
+}
+
+
+def _utc_now():
+    """Current UTC time in a short ISO form, for the "as_of" field."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _stamp(name, func):
+    """Wrap a tool so every dict reply has as_of (UTC time) and source (data origin).
+
+    A tool that already knows the exact data time (quote trade time, last bar
+    time) keeps it; the others get the time of this call.
+    """
+
+    def run(*args, **kwargs):
+        result = func(*args, **kwargs)
+        if isinstance(result, dict):
+            result = dict(result)
+            if not result.get("as_of"):
+                result["as_of"] = _utc_now()
+            result.setdefault("source", TOOL_SOURCES.get(name, "Alpaca and Yahoo Finance"))
+        return result
+
+    run.__name__ = name
+    run.__doc__ = func.__doc__
+    return run
+
+
+get_market_regime = _stamp("get_market_regime", get_market_regime)
+get_quote = _stamp("get_quote", get_quote)
+get_news = _stamp("get_news", get_news)
+get_top_movers = _stamp("get_top_movers", get_top_movers)
+compare_tickers = _stamp("compare_tickers", compare_tickers)
+get_fundamentals = _stamp("get_fundamentals", get_fundamentals)
+get_technicals = _stamp("get_technicals", get_technicals)
+rank_sector = _stamp("rank_sector", rank_sector)
+get_research_brief = _stamp("get_research_brief", get_research_brief)
+get_watchlist_snapshot = _stamp("get_watchlist_snapshot", get_watchlist_snapshot)
+
+
 # Map the tool name the model uses -> the real Python function.
 TOOLS = {
     "get_market_regime": get_market_regime,
@@ -662,6 +874,8 @@ TOOLS = {
     "get_fundamentals": get_fundamentals,
     "get_technicals": get_technicals,
     "rank_sector": rank_sector,
+    "get_research_brief": get_research_brief,
+    "get_watchlist_snapshot": get_watchlist_snapshot,
 }
 
 
@@ -754,6 +968,31 @@ DECLARATIONS = [
             required=["sector"],
         ),
     ),
+    types.FunctionDeclaration(
+        name="get_research_brief",
+        description="Get a full research brief for one stock in one call: market regime, price snapshot, fundamentals, technicals, recent news and a data score from 0 to 100. Use this instead of calling the single tools when the user asks for one full brief.",
+        parameters=types.Schema(
+            type=types.Type.OBJECT,
+            properties={
+                "ticker": types.Schema(type=types.Type.STRING, description="Stock ticker, for example AMD"),
+            },
+            required=["ticker"],
+        ),
+    ),
+    types.FunctionDeclaration(
+        name="get_watchlist_snapshot",
+        description="Get a snapshot for several stocks in one call: price, change percent and day range for each ticker. Use for a watchlist. Up to 20 tickers. If no tickers are given, uses a default watchlist of 8 large US stocks.",
+        parameters=types.Schema(
+            type=types.Type.OBJECT,
+            properties={
+                "tickers": types.Schema(
+                    type=types.Type.ARRAY,
+                    items=types.Schema(type=types.Type.STRING),
+                    description="Stock tickers, for example [\"NVDA\", \"AMD\"]. Up to 20.",
+                ),
+            },
+        ),
+    ),
 ]
 
 
@@ -813,7 +1052,7 @@ def execute_tool(name, args):
     try:
         return func(**(args or {}))
     except Exception as exc:  # tell the model about the error instead of crashing
-        return {"error": f"{type(exc).__name__}: {exc}"}
+        return {"error": _error_text(exc)}
 
 
 def parse_args(argv):

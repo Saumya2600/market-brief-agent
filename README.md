@@ -52,12 +52,16 @@ Tools the agent can call:
 | `get_fundamentals` | Company facts from Yahoo Finance: sector, market cap, P/E, forward P/E, PEG, debt, margins, growth, analyst view |
 | `get_technicals` | Price trend from daily bars: 20/50/200-day averages, RSI, ATR, 52-week range, volume trend |
 | `rank_sector` | Rank stocks in one sector (defense, tech, semiconductors, banks, energy, healthcare, consumer, industrials) by a data score 0-100 |
+| `get_research_brief` | One stock in one call: market regime, price snapshot, fundamentals, technicals, recent news and a data score 0-100 |
+| `get_watchlist_snapshot` | Several tickers in one call (up to 20): price, change percent and day range for each. Empty uses a default watchlist of 8 large US stocks |
+
+Every tool reply has `as_of` (UTC time, or the exact trade or bar time when the data has one) and `source` (where the data came from). Errors use plain words, for example `not a valid ticker: 'XYZ!'` or `unknown sector: space. Pick one of: ...`. Limits are clamped to their allowed range, so `limit: 99` returns the maximum.
 
 Data comes from the free Alpaca data API (IEX feed) and Yahoo Finance (`yfinance`, free, no key). The model is Google Gemini on the free tier. It tries these models in order and moves to the next one when a model is out of quota or fails: `gemini-helium` → `gemini-3.8-flash` → `gemini-3.5-flash-lite`.
 
 ## Research note
 
-Ask `Research AMD`. The agent calls `get_quote`, `get_fundamentals`, `get_technicals`, `get_news` and `get_market_regime`, then writes a note with these parts:
+Ask `Research AMD`. The agent calls `get_quote`, `get_fundamentals`, `get_technicals`, `get_news` and `get_market_regime`, then writes a note with these parts. For a full brief in one step, call `get_research_brief(ticker)`: it returns the same facts and a data score in one reply.
 
 1. Snapshot (price, change, sector, market cap)
 2. Valuation (P/E, forward P/E, PEG, debt/equity, margin; cheap / fair / expensive)
@@ -85,7 +89,7 @@ Sectors: `defense`, `tech`, `semiconductors`, `banks`, `energy`, `healthcare`, `
 
 ## MCP server
 
-`mcp_server.py` offers the same 8 tools as MCP tools, plus the research prompt as an MCP prompt (`research_prompt`). MCP (Model Context Protocol) is a free, open protocol. An MCP client starts `mcp_server.py` as a subprocess and calls the tools over stdin/stdout (stdio). No port and no hosting needed. The server is read-only, the same as the agent. Each tool has a title and safety hints: read-only, not destructive, idempotent, and open-world (it reads outside data).
+`mcp_server.py` offers the same 10 tools as MCP tools, plus the research prompt as an MCP prompt (`research_prompt`). MCP (Model Context Protocol) is a free, open protocol. An MCP client starts `mcp_server.py` as a subprocess and calls the tools over stdin/stdout (stdio). No port and no hosting needed. The server is read-only, the same as the agent. Each tool has a title and safety hints: read-only, not destructive, idempotent, and open-world (it reads outside data).
 
 It can also run as a remote server over Streamable HTTP. That is the transport remote clients (Claude web, Grok, ChatGPT, Gemini) use. The endpoint is `/mcp`; `GET /` is a small health check.
 
@@ -93,7 +97,7 @@ It can also run as a remote server over Streamable HTTP. That is the transport r
 python mcp_server.py                 # serves stdio; an MCP client normally starts it for you
 python mcp_server.py --http          # Streamable HTTP at http://127.0.0.1:8000/mcp
 PORT=8765 python mcp_server.py --http
-python check_mcp.py                  # starts the server, lists the tools, calls 3 tools
+python check_mcp.py                  # starts the server, lists the tools, calls several tools
 ```
 
 An MCP client config looks like this:
@@ -253,8 +257,8 @@ The tools and system prompt come from `agent.py`, so both versions do the same j
 ```
 agent.py            # tools, tool descriptions, agent loop, retry logic (plain Python)
 agent_langchain.py  # same tools and agent with LangChain
-mcp_server.py       # MCP server: the same 8 read-only tools and the prompt (stdio or HTTP)
-check_mcp.py        # MCP check: starts the server, lists tools, calls 3 tools
+mcp_server.py       # MCP server: the same 10 read-only tools and the prompt (stdio or HTTP)
+check_mcp.py        # MCP check: starts the server, lists tools, calls several tools
 render.yaml         # free Render web service for the Streamable HTTP MCP server
 server.json         # Official MCP Registry entry for the remote server
 Dockerfile          # container for Glama's automated checks (runs the stdio server)

@@ -1,5 +1,39 @@
 # Stock Research Agent
 
+## Connect in 30 seconds
+
+The MCP server is live, free, and needs no API key:
+
+```
+https://market-brief-agent.onrender.com/mcp
+```
+
+1. Claude: Settings → Connectors → Add → Add custom connector. Paste the URL.
+2. Grok: grok.com/connectors → New Connector → Custom. Paste the URL.
+3. Gemini: Connected Apps → add the URL.
+
+Ask one question:
+
+> Get the market regime and a quote for AMD.
+
+Example reply from the live server (2026-12-23 UTC):
+
+```
+get_market_regime()        -> regime: caution (SPY below its 200-day average)
+                              SPY 728.62, 200-day 736.41, drawdown -6.48%
+                              bot limits: max 3 positions, 2.5% risk, 1 new buy
+get_quote(ticker="AMD")    -> price 478.87, previous close 504.91, change -5.16%
+                              day range 463.01 to 478.90
+```
+
+The free Render service sleeps when idle. The first call after idle can take up to 50 seconds. Wait for the answer, then ask again.
+
+It is read-only. There is no order tool. Not financial advice.
+
+Also in the Official MCP Registry as `io.github.Saumya2600/market-brief-agent`.
+
+## What this is
+
 A small read-only AI agent in plain Python. You ask for a market brief or a stock research note (for example "Research AMD"). The agent decides which tools to call, runs them, reads the result, and writes a short answer.
 
 No framework, no trading, no file changes. It only fetches data.

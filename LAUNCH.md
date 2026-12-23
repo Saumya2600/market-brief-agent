@@ -21,7 +21,7 @@ Tags: stocks, finance, market-data, research, read-only
 | Official MCP Registry | `mcp-publisher publish` | Done. Status `active`, version 1.0.0 |
 | Glama | https://glama.ai/mcp/servers → Add MCP Server | First submission rejected: no LICENSE file. Added MIT `LICENSE` and resubmitted on 2026-12-23 (tab "Runs from source", repo URL). Waiting for review. Glama emails a Dockerfile request for its safety and quality checks; only servers that pass are indexed for search |
 | mcpservers.org | https://mcpservers.org/submit | Submitted on 2026-12-23 (Finance, free plan, no authentication). Review within 2 weeks; email notification on approval |
-| mcp.so | https://mcp.so/submit?type=server | Not submitted yet. Form: repo URL and name. Free queue, or $39 to skip review |
+| mcp.so | https://mcp.so/submit?type=server | Not submitted. The form offers paid packages only: Standard $69 or Launch Boost $99. No free route. Skip it to stay at zero spend |
 | PulseMCP | https://pulsemcp.com/submit | Submissions are paused. It imports from the Official MCP Registry, so the entry should appear when it reopens |
 | Smithery | https://smithery.ai/new | Enter the public HTTPS URL, then finish the checklist. Needs login |
 | awesome-mcp-servers | https://github.com/punkpeye/awesome-mcp-servers/blob/main/CONTRIBUTING.md | Pull request with one line. Needs a Glama listing and badge first |

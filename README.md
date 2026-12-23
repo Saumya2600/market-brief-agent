@@ -252,6 +252,8 @@ mcp_server.py       # MCP server: the same 8 read-only tools and the prompt (std
 check_mcp.py        # MCP check: starts the server, lists tools, calls 3 tools
 render.yaml         # free Render web service for the Streamable HTTP MCP server
 server.json         # Official MCP Registry entry for the remote server
+Dockerfile          # container for Glama's automated checks (runs the stdio server)
+.dockerignore
 market_regime.py    # SPY trend -> regime and buy limits
 config.py           # loads API keys from .env
 requirements.txt

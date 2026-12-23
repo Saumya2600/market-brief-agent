@@ -19,7 +19,7 @@ Tags: stocks, finance, market-data, research, read-only
 | Directory | Submit at | Status |
 |---|---|---|
 | Official MCP Registry | `mcp-publisher publish` | Done. Status `active`, version 1.0.0 |
-| Glama | https://glama.ai/mcp/servers → Add MCP Server | Submitted for review on 2026-12-23 (tab "Runs from source", repo URL). Glama emails a Dockerfile request for its safety and quality checks; only servers that pass are indexed for search |
+| Glama | https://glama.ai/mcp/servers → Add MCP Server | First submission rejected: no LICENSE file. Added MIT `LICENSE` and resubmitted on 2026-12-23 (tab "Runs from source", repo URL). Waiting for review. Glama emails a Dockerfile request for its safety and quality checks; only servers that pass are indexed for search |
 | mcpservers.org | https://mcpservers.org/submit | Submitted on 2026-12-23 (Finance, free plan, no authentication). Review within 2 weeks; email notification on approval |
 | mcp.so | https://mcp.so/submit?type=server | Not submitted yet. Form: repo URL and name. Free queue, or $39 to skip review |
 | PulseMCP | https://pulsemcp.com/submit | Submissions are paused. It imports from the Official MCP Registry, so the entry should appear when it reopens |

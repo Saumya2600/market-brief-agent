@@ -6,9 +6,18 @@ Ready-to-post text and the directory steps for the market-brief-agent MCP server
 - Registry name: `io.github.Saumya2600/market-brief-agent`
 - Repo: `https://github.com/Saumya2600/market-brief-agent`
 
+## Posted (2026-12-23)
+
+| Site | Status |
+|---|---|
+| dev.to | Published: https://dev.to/saumya2600/sams-market-research-agent-a-free-read-only-stock-research-mcp-server-3b95 (tags: mcp, ai, python, opensource; marked AI-assisted; 30 s demo video embedded from the X post). Old post deleted on 2026-12-23 |
+| X | Published 2026-12-23: https://x.com/SammyPro26/status/2135814954758320487 (30 s demo video, name Sam's Market Research Agent) |
+| Reddit r/mcp | Posted with `showcase` flair: https://www.reddit.com/r/mcp/comments/1yrwo4m/i_published_a_free_readonly_stock_research_mcp/ - Reddit removed the post with its filters and then locked the account. Appeal at https://www.reddit.com/appeals. Do not make a new account or use a VPN to get around it. Do not post the r/ClaudeAI text until the appeal is resolved |
+| Hacker News | Blocked: Show HN is restricted for new accounts right now (news.ycombinator.com/showlim). Build some history on the site first, then try again |
+
 ## Short description (use in every directory)
 
-Name: Market Brief Agent
+Name: Sam's Market Research Agent
 
 Description: Read-only stock research MCP server. One-call research brief, watchlist snapshot, quotes, news, fundamentals, technicals, sector ranks and a market regime from SPY. No API key, no signup, no order tool.
 
@@ -63,16 +72,19 @@ https://market-brief-agent.onrender.com/mcp
 Listed in the Official MCP Registry as io.github.Saumya2600/market-brief-agent.
 Try it and tell me which tool you want next. Not financial advice.
 
-### X
+### X (posted 2026-12-23 with the 30 s demo video)
 
-I made my trading bot's research brain public as an MCP server.
+https://x.com/SammyPro26/status/2135814954758320487
 
-10 read-only tools. One-call research brief, watchlist snapshot, market regime + sector ranks. No API key. No signup. No order tool.
+Sam's Market Research Agent is a free, read-only MCP server.
 
-Add it in Claude, Grok or Gemini:
+Research brief, watchlist snapshot, market regime, quotes, news, fundamentals, technicals, sector ranks.
+No API key. No signup. No order tool.
+
+Claude, Grok or Gemini:
 https://market-brief-agent.onrender.com/mcp
 
-In the Official MCP Registry. Not financial advice.
+Not financial advice.
 
 ### r/mcp
 
@@ -124,20 +136,87 @@ I would like feedback on the tool design and the safety hints. Not financial adv
 
 ### Dev.to article
 
-Title: I made my trading bot's research brain a public MCP server
+Title: Sam's Market Research Agent: a free, read-only stock research MCP server
 
-Opening:
-My trading bot has a research agent that checks the market regime, quotes, fundamentals and technicals before it trades. I did not want to give anyone my trading bot. I did want to share the research part. So I added a Streamable HTTP mode to the MCP server, hosted it free on Render, and published it in the Official MCP Registry with `mcp-publisher`.
+Tags: mcp, ai, python, opensource
 
-Then cover, in short sections:
-1. Why read-only: no order tool, safety hints on each tool, public data only.
-2. The 10 tools and what each returns.
-3. How the server works: stdio by default, `--http` for Streamable HTTP, stateless JSON, one health route.
-4. The two problems I hit: a 421 Invalid Host header on Render, and a free host that sleeps.
-5. How to connect it: the URL and one example prompt.
-6. What I want to build next.
+Body (paste as markdown):
 
-End with: Try it and reply with the tool you want next. Not financial advice.
+```markdown
+My trading bot has a research agent. Before it trades, the agent checks the market regime, quotes, fundamentals and technicals. I did not want to give anyone my trading bot. I did want to share the research part.
+
+So I added a Streamable HTTP mode to its MCP server, hosted it free on Render, and published it in the Official MCP Registry as **Sam's Market Research Agent**.
+
+Try it now. Add this URL as a custom connector in Claude, Grok or Gemini:
+
+https://market-brief-agent.onrender.com/mcp
+
+30 second demo:
+
+{% embed https://x.com/SammyPro26/status/2135814954758320487 %}
+
+## 1. Why read-only
+
+The server has no order tool. It cannot trade. It only reads public market data and returns text.
+
+Every tool has safety hints: readOnlyHint, destructiveHint false, idempotentHint and openWorldHint. A client can see at once that a tool changes nothing.
+
+The data is public: free Alpaca data (IEX feed) and Yahoo Finance. There is no login and no API key for the client.
+
+## 2. The 10 tools
+
+- get_market_regime: SPY trend as bull, caution or bear, plus buy limits
+- get_quote: last price, previous close, change percent, day range
+- get_news: recent headlines for one ticker
+- get_top_movers: top gaining and losing US stocks today
+- compare_tickers: two tickers side by side
+- get_fundamentals: sector, market cap, P/E, PEG, debt, margins, growth, analyst view
+- get_technicals: 20/50/200-day averages, RSI, ATR, 52-week range, volume trend
+- rank_sector: rank stocks in one sector by a data score from 0 to 100
+- get_research_brief: one stock in one call (regime, quote, fundamentals, technicals, news, score)
+- get_watchlist_snapshot: up to 20 tickers in one call, or a default list of 8 large US stocks
+
+Every reply has as_of (UTC time) and source. Errors use plain words. Limits are clamped to the allowed range.
+
+The sector score is a data score, not a prediction and not a buy signal.
+
+## 3. How the server works
+
+It is the same MCP server I used before. It runs over stdio by default, so a local MCP client can start it as a subprocess. One flag starts Streamable HTTP instead:
+
+    python mcp_server.py --http
+
+The HTTP mode is stateless JSON. The MCP endpoint is /mcp. GET / is a small health route that returns status ok.
+
+The tools are plain Python functions in agent.py. mcp_server.py calls the same functions, so the agent and the MCP server never drift apart.
+
+## 4. Two problems I hit
+
+Problem 1: 421 Invalid Host header on Render. The host name in the request did not match what the server expected. I fixed the host check.
+
+Problem 2: a free host that sleeps. The free Render service sleeps when idle. The first call after idle can take up to 50 seconds. I added an uptime monitor to ping the health route every 5 minutes, so it stays awake most of the time.
+
+I also added a short cache and a per-IP rate limit. A quote stays in memory for 30 seconds. A sector rank stays for 5 minutes. Each IP can send 60 requests per 60 seconds. GET / is never limited, so the monitor always works.
+
+## 5. How to connect it
+
+- Claude: Settings -> Connectors -> Add -> Add custom connector. Paste the URL.
+- Grok: grok.com/connectors -> New Connector -> Custom. Paste the URL.
+- Gemini: Connected Apps -> add the URL.
+
+Then ask: "Get the market regime and a quote for AMD."
+
+Repo: https://github.com/Saumya2600/market-brief-agent
+Registry entry: io.github.Saumya2600/market-brief-agent
+
+## 6. What I want to build next
+
+- Output schemas for each tool, so clients can parse the replies
+- A method resource that lists the server's tools
+- A test that builds the Dockerfile in CI
+
+Try it and reply with the tool you want next. Not financial advice.
+```
 
 ### MCP Discord (one short message)
 

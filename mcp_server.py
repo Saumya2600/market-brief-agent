@@ -84,7 +84,7 @@ def wants_http() -> bool:
 HTTP_MODE = wants_http()
 
 mcp = FastMCP(
-    "market-brief-agent",
+    "Sam's Market Research Agent",
     instructions=(
         "Read-only stock research tools. Data comes from free Alpaca and Yahoo Finance. "
         "The score is a data score, not a prediction. Not financial advice."
@@ -332,7 +332,7 @@ def research_prompt() -> str:
 async def health(request):
     """Small health check for the host (Render) and for people who open the URL."""
     return JSONResponse({
-        "name": "market-brief-agent",
+        "name": "Sam's Market Research Agent",
         "status": "ok",
         "transport": "streamable-http",
         "mcp_endpoint": "/mcp",

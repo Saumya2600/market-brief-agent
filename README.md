@@ -1,4 +1,4 @@
-# Stock Research Agent
+# Sam's Market Research Agent
 
 ## Connect in 30 seconds
 
@@ -8,7 +8,7 @@ The MCP server is live, free, and needs no API key:
 https://market-brief-agent.onrender.com/mcp
 ```
 
-1. Claude: Settings → Connectors → Add → Add custom connector. Paste the URL.
+1. Claude: Plugins → Add → Add custom connector. Paste the URL.
 2. Grok: grok.com/connectors → New Connector → Custom. Paste the URL.
 3. Gemini: Connected Apps → add the URL.
 
@@ -31,6 +31,32 @@ The free Render service sleeps when idle. The first call after idle can take up 
 It is read-only. There is no order tool. Not financial advice.
 
 Also in the Official MCP Registry as `io.github.Saumya2600/market-brief-agent`.
+
+## Proof that it works
+
+Added in Claude on 2026-12-23. The first time Claude calls a tool, click **Always allow**.
+
+**1. Custom connector is connected in Claude**
+
+![Claude custom connector connected](docs/media/claude-connector.png)
+
+**2. Claude calls the server tools and writes the answer**
+
+Prompt: `Get the market regime and a quote for AMD.`
+
+![Claude calls get_market_regime and get_quote](docs/media/claude-regime-and-quote.png)
+
+Another Claude chat that calls `get_quote` for AMD:
+
+![Claude quote answer for AMD](docs/media/claude-chat-quote-amd.png)
+
+**3. `check_mcp.py` passes 15/15, and the live health page returns 10 tools**
+
+![check_mcp.py 15/15 PASS and live health JSON](docs/media/checks-pass.png)
+
+**4. Listed in the Official MCP Registry**
+
+![Official MCP Registry entry](docs/media/mcp-registry.png)
 
 ## What this is
 
@@ -143,7 +169,7 @@ Free Render services sleep when idle. The first call after a sleep is slow (cold
 
 Both live in memory and reset when the process restarts. Set `MCP_RATE_LIMIT` and `MCP_RATE_WINDOW` to change the limit (`MCP_RATE_LIMIT=0` turns it off). To stop the free host from sleeping, add an uptime monitor (for example UptimeRobot, free) on `https://market-brief-agent.onrender.com/` every 5 to 10 minutes.
 
-Add the URL as a custom connector in Claude (Customize → Connectors → Add → Add custom connector), Grok (`grok.com/connectors` → New Connector → Custom), or Gemini (Connected Apps).
+Add the URL as a custom connector in Claude (Plugins → Add → Add custom connector), Grok (`grok.com/connectors` → New Connector → Custom), or Gemini (Connected Apps).
 
 ### Official MCP Registry
 

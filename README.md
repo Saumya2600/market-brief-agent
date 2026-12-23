@@ -132,7 +132,12 @@ The bot explainer (`tools/bot_explainer.py`) also loads these tools over MCP. It
 3. Enter `ALPACA_API_KEY` and `ALPACA_SECRET_KEY` in the Render settings. `GOOGLE_API_KEY` is not needed.
 4. After deploy, open the service URL. `GET /` returns `status: ok`. The MCP URL is `https://market-brief-agent.onrender.com/mcp`.
 
-Free Render services sleep when idle. The first call after a sleep is slow (cold start). There is no login on the HTTP mode, because the tools are read-only and use public data. Anyone with the URL can call them with the host's free API quota.
+Free Render services sleep when idle. The first call after a sleep is slow (cold start). There is no login on the HTTP mode, because the tools are read-only and use public data. Anyone with the URL can call them with the host's free API quota, so the HTTP mode has two guards:
+
+- **Short cache:** a result stays in memory for 30 seconds to 30 minutes, by tool (quote 30 s, sector rank 300 s, fundamentals 1800 s). Repeat calls return the same result and do not call the data APIs again. Errors are not cached.
+- **Per-IP rate limit:** each IP can send 60 requests per 60 seconds. More requests get HTTP 429 with `{"error": "rate_limited", ...}` and a `Retry-After` header. `GET /` is never limited, so uptime monitors always work.
+
+Both live in memory and reset when the process restarts. Set `MCP_RATE_LIMIT` and `MCP_RATE_WINDOW` to change the limit (`MCP_RATE_LIMIT=0` turns it off). To stop the free host from sleeping, add an uptime monitor (for example UptimeRobot, free) on `https://market-brief-agent.onrender.com/` every 5 to 10 minutes.
 
 Add the URL as a custom connector in Claude (Customize → Connectors → Add → Add custom connector), Grok (`grok.com/connectors` → New Connector → Custom), or Gemini (Connected Apps).
 

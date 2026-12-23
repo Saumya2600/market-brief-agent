@@ -42,10 +42,25 @@ Safety: the same as agent.py. Every tool only reads data. There is no order
 tool and no file write. The HTTP mode has no login, because the data is public
 and read-only. Anyone with the URL can call the tools with the host's free API
 quota.
+
+Two guards keep that free quota safe in HTTP mode:
+
+  Short cache - a tool result is kept in memory for a short time (30 seconds
+to 30 minutes, by tool). Repeat calls return the same result and do not call
+Alpaca or Yahoo Finance again.
+
+  Per-IP rate limit - each IP can send MCP_RATE_LIMIT requests per
+MCP_RATE_WINDOW seconds (default 60 per 60). More requests get HTTP 429 with
+a JSON message and a Retry-After header. GET / (the health check) is never
+limited. The counters and the cache live in memory, so they reset when the
+process restarts.
 """
 
 import os
 import sys
+import threading
+import time
+from collections import defaultdict, deque
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -102,52 +117,183 @@ def _safe(func, *args):
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
+# How long one tool result stays in memory, in seconds.
+CACHE_TTL_SECONDS = 60
+CACHE_TTL_BY_TOOL = {
+    "get_quote": 30,
+    "compare_tickers": 30,
+    "get_top_movers": 60,
+    "get_news": 180,
+    "get_market_regime": 300,
+    "get_technicals": 300,
+    "rank_sector": 300,
+    "get_fundamentals": 1800,
+}
+CACHE_MAX_ITEMS = 1000
+
+
+def _env_int(name: str, default: int, low: int = 0) -> int:
+    """Read a whole number from the environment; fall back to the default."""
+    try:
+        return max(low, int(os.getenv(name, str(default))))
+    except ValueError:
+        return default
+
+
+# Per-IP limit for the public HTTP mode.
+RATE_LIMIT = _env_int("MCP_RATE_LIMIT", 60, 0)  # requests per IP per window; 0 turns it off
+RATE_WINDOW_SECONDS = _env_int("MCP_RATE_WINDOW", 60, 1)
+
+_cache = {}
+_cache_lock = threading.Lock()
+
+
+def _cached(func, *args) -> dict:
+    """Return a recent result for the same tool and arguments, or run the tool.
+
+    Errors are not cached, so a failed upstream call is retried on the next call.
+    """
+    ttl = CACHE_TTL_BY_TOOL.get(func.__name__, CACHE_TTL_SECONDS)
+    key = (func.__name__, args)
+    now = time.monotonic()
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and now - hit[0] < ttl:
+            return dict(hit[1])
+    result = _safe(func, *args)
+    if isinstance(result, dict) and "error" not in result:
+        with _cache_lock:
+            if len(_cache) >= CACHE_MAX_ITEMS:
+                for old in [k for k, (t, _) in _cache.items() if now - t >= CACHE_TTL_SECONDS]:
+                    _cache.pop(old, None)
+                if len(_cache) >= CACHE_MAX_ITEMS:
+                    _cache.clear()
+            _cache[key] = (now, dict(result))
+    return result
+
+
+def _client_ip(scope) -> str:
+    """Client IP for the rate limit. On Render the last X-Forwarded-For value
+    is added by the proxy, so a caller cannot fake it."""
+    for name, value in scope.get("headers", []):
+        if name.lower() == b"x-forwarded-for":
+            parts = [p.strip() for p in value.decode("latin-1").split(",") if p.strip()]
+            if parts:
+                return parts[-1]
+    client = scope.get("client")
+    return client[0] if client else "unknown"
+
+
+class RateLimitMiddleware:
+    """Small per-IP request limit for the public endpoint.
+
+    A fixed window per IP. GET / (health check) is never limited, so uptime
+    monitors and health checks always get a reply.
+    """
+
+    def __init__(self, app):
+        self.app = app
+        self._hits = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    async def __call__(self, scope, receive, send):
+        if (
+            scope.get("type") != "http"
+            or scope.get("path", "/") == "/"
+            or RATE_LIMIT == 0
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        ip = _client_ip(scope)
+        now = time.monotonic()
+        with self._lock:
+            hits = self._hits[ip]
+            while hits and now - hits[0] >= RATE_WINDOW_SECONDS:
+                hits.popleft()
+            allowed = len(hits) < RATE_LIMIT
+            if allowed:
+                hits.append(now)
+            else:
+                retry = max(1, int(RATE_WINDOW_SECONDS - (now - hits[0])) + 1)
+            if len(self._hits) > 5000:
+                for key in [k for k, q in self._hits.items() if not q]:
+                    self._hits.pop(key, None)
+
+        if allowed:
+            await self.app(scope, receive, send)
+            return
+
+        reply = JSONResponse(
+            {
+                "error": "rate_limited",
+                "message": (
+                    f"Too many requests. Limit is {RATE_LIMIT} requests per "
+                    f"{RATE_WINDOW_SECONDS} seconds per IP. Try again in {retry} seconds."
+                ),
+                "retry_after": retry,
+            },
+            status_code=429,
+            headers={"Retry-After": str(retry)},
+        )
+        await reply(scope, receive, send)
+
+
+def run_http():
+    """Serve Streamable HTTP at /mcp, with the rate limit middleware."""
+    import uvicorn
+
+    app = mcp.streamable_http_app()
+    app.add_middleware(RateLimitMiddleware)
+    uvicorn.run(app, host=mcp.settings.host, port=mcp.settings.port, log_level="warning")
+
+
 @mcp.tool(title="Get Market Regime", annotations=_read_only("Get Market Regime"))
 def get_market_regime() -> dict:
     """Get the US market regime (bull, caution, bear or unknown) from SPY, and the buy limits the trading bot uses."""
-    return _safe(plain.get_market_regime)
+    return _cached(plain.get_market_regime)
 
 
 @mcp.tool(title="Get Stock Quote", annotations=_read_only("Get Stock Quote"))
 def get_quote(ticker: str) -> dict:
     """Get the latest price, previous close, change percent and day range for one stock ticker."""
-    return _safe(plain.get_quote, ticker)
+    return _cached(plain.get_quote, ticker)
 
 
 @mcp.tool(title="Get Stock News", annotations=_read_only("Get Stock News"))
 def get_news(ticker: str, limit: int = 3) -> dict:
     """Get recent news headlines for one stock ticker. Limit is 1 to 5."""
-    return _safe(plain.get_news, ticker, limit)
+    return _cached(plain.get_news, ticker, limit)
 
 
 @mcp.tool(title="Get Top Movers", annotations=_read_only("Get Top Movers"))
 def get_top_movers(limit: int = 5) -> dict:
     """Get the top gaining and losing US stocks today. Limit is 1 to 10."""
-    return _safe(plain.get_top_movers, limit)
+    return _cached(plain.get_top_movers, limit)
 
 
 @mcp.tool(title="Compare Two Stocks", annotations=_read_only("Compare Two Stocks"))
 def compare_tickers(ticker_a: str, ticker_b: str) -> dict:
     """Compare two stocks today: each price and change percent, and which one is up more."""
-    return _safe(plain.compare_tickers, ticker_a, ticker_b)
+    return _cached(plain.compare_tickers, ticker_a, ticker_b)
 
 
 @mcp.tool(title="Get Fundamentals", annotations=_read_only("Get Fundamentals"))
 def get_fundamentals(ticker: str) -> dict:
     """Get company fundamentals for one stock from Yahoo Finance: sector, market cap, P/E, forward P/E, PEG, debt, margins, growth, analyst view."""
-    return _safe(plain.get_fundamentals, ticker)
+    return _cached(plain.get_fundamentals, ticker)
 
 
 @mcp.tool(title="Get Technicals", annotations=_read_only("Get Technicals"))
 def get_technicals(ticker: str) -> dict:
     """Get price trend facts for one stock from daily bars: 20/50/200-day averages, RSI, ATR, 52-week range, volume trend."""
-    return _safe(plain.get_technicals, ticker)
+    return _cached(plain.get_technicals, ticker)
 
 
 @mcp.tool(title="Rank Sector", annotations=_read_only("Rank Sector"))
 def rank_sector(sector: str, limit: int = 5) -> dict:
     """Rank stocks in one sector by a data score 0-100. Sectors: defense, tech, semiconductors, banks, energy, healthcare, consumer, industrials. Limit is 1 to 8."""
-    return _safe(plain.rank_sector, sector, limit)
+    return _cached(plain.rank_sector, sector, limit)
 
 
 @mcp.prompt()
@@ -166,6 +312,8 @@ async def health(request):
         "mcp_endpoint": "/mcp",
         "read_only": True,
         "tools": len(plain.TOOLS),
+        "rate_limit": f"{RATE_LIMIT} requests per {RATE_WINDOW_SECONDS}s per IP",
+        "cache_seconds": CACHE_TTL_SECONDS,
     })
 
 
@@ -173,7 +321,8 @@ if __name__ == "__main__":
     if HTTP_MODE:
         # Remote mode: public HTTPS behind a host (for example Render).
         # Stateless JSON replies keep it simple and robust when a free host
-        # restarts the process or a client reconnects.
-        mcp.run(transport="streamable-http")
+        # restarts the process or a client reconnects. run_http adds the
+        # per-IP rate limit around the MCP app.
+        run_http()
     else:
         mcp.run()  # stdio transport by default

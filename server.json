@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Saumya2600/market-brief-agent",
   "title": "Sam's Market Research Agent",
-  "description": "Read-only stock research: one-call research briefs, watchlist snapshots, quotes, news, fundamentals, technicals, sector ranks and market regime.",
+  "description": "Read-only stock research: briefs, watchlist, quotes, news, fundamentals, technicals, sector ranks.",
   "repository": {
     "url": "https://github.com/Saumya2600/market-brief-agent",
     "source": "github"

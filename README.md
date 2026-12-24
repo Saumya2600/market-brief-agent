@@ -305,7 +305,7 @@ mcp_server.py       # MCP server: the same 11 read-only tools and the prompt (st
 check_mcp.py        # MCP check: starts the server, lists tools, calls several tools
 web/                # built landing page served at GET / (JS, CSS, fonts, og.png)
 site/               # landing page source (React 19 + Vite; npm run build writes to web/)
-docs/media/         # proof screenshots and the 30-second demo video
+docs/media/         # proof screenshots and the 47-second demo video (with voice)
 render.yaml         # free Render web service for the Streamable HTTP MCP server
 server.json         # Official MCP Registry entry for the remote server
 Dockerfile          # container for Glama's automated checks (runs the stdio server)

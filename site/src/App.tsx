@@ -773,7 +773,7 @@ export default function App() {
         {/* ---------------- 04 Demo ---------------- */}
         <section className="section section-alt" id="demo" aria-label="Demo">
           <div className="wrap">
-            <SectionHead index="04" kicker="30 second demo" title="See it answer a real question." />
+            <SectionHead index="04" kicker="47 second demo" title="See it answer a real question." />
             <div className="video-shell" data-reveal>
               <video
                 controls
@@ -784,19 +784,11 @@ export default function App() {
                 height={1080}
               >
                 <source src="/media/demo.mp4" type="video/mp4" />
-                Your browser cannot play the video. <a href={DEMO_URL}>Watch it on X</a>.
+                Your browser cannot play the video. <a href={DEMO_URL}>Watch the earlier demo on X</a>.
               </video>
             </div>
             <p className="fine fine-center" data-reveal>
-              A 30-second screen recording. The same demo is on{' '}
-              <a href={DEMO_URL} target="_blank" rel="noopener">
-                X
-              </a>{' '}
-              and in the{' '}
-              <a href={ARTICLE_URL} target="_blank" rel="noopener">
-                dev.to article
-              </a>
-              .
+              A 47-second screen recording with voice: the page, the tools, and a real reply from Claude.
             </p>
           </div>
         </section>

@@ -11,6 +11,7 @@ Ready-to-post text and the directory steps for the market-brief-agent MCP server
 | Site | Status |
 |---|---|
 | dev.to | Published: https://dev.to/saumya2600/sams-market-research-agent-a-free-read-only-stock-research-mcp-server-3b95 (tags: mcp, ai, python, opensource; marked AI-assisted; 30 s demo video embedded from the X post). Old post deleted on 2026-12-23 |
+| Demo video | `docs/media/demo.mp4` was replaced on 2026-12-24: a 47-second 1080p30 demo with voice (edge-tts `en-US-AndrewNeural`). It shows the new landing page, the tools, the risk check, and a real Claude reply. The X post and the dev.to embed above still show the older 30 s silent slideshow |
 | X | Published 2026-12-23: https://x.com/SammyPro26/status/2135814954758320487 (30 s demo video, name Sam's Market Research Agent) |
 | Reddit r/mcp | Posted with `showcase` flair: https://www.reddit.com/r/mcp/comments/1yrwo4m/i_published_a_free_readonly_stock_research_mcp/ - Reddit removed the post with its filters and then locked the account. Appeal at https://www.reddit.com/appeals. Do not make a new account or use a VPN to get around it. Do not post the r/ClaudeAI text until the appeal is resolved |
 | Hacker News | Blocked: Show HN is restricted for new accounts right now (news.ycombinator.com/showlim). Build some history on the site first, then try again |

@@ -135,7 +135,7 @@ You can give weights, for example `weights: [50, 30, 20]`. Empty weights use equ
 
 `mcp_server.py` offers the same 11 tools as MCP tools, plus the research prompt as an MCP prompt (`research_prompt`). MCP (Model Context Protocol) is a free, open protocol. An MCP client starts `mcp_server.py` as a subprocess and calls the tools over stdin/stdout (stdio). No port and no hosting needed. The server is read-only, the same as the agent. Each tool has a title and safety hints: read-only, not destructive, idempotent, and open-world (it reads outside data).
 
-It can also run as a remote server over Streamable HTTP. That is the transport remote clients (Claude web, Grok, ChatGPT, Gemini) use. The endpoint is `/mcp`. In a browser, `GET /` serves the landing page in `web/`; `GET /health`, and `GET /` from a JSON client or monitor, return the health JSON. The landing page uses local GSAP and Three.js files in `web/vendor/` (no CDN), with reduced-motion support.
+It can also run as a remote server over Streamable HTTP. That is the transport remote clients (Claude web, Grok, ChatGPT, Gemini) use. The endpoint is `/mcp`. In a browser, `GET /` serves the landing page built into `web/`; `GET /health`, and `GET /` from a JSON client or monitor, return the health JSON. The page source is a small React 19 + Vite app in `site/`, built into `web/` (no CDN: fonts, scripts and styles come from the same host). Rebuild it with `cd site && npm install && npm run build`. It uses free UI pieces: affectUI (MIT), HorizonX Drops Elastic Mesh (MIT) and libraries.dev packages (MIT).
 
 ```
 python mcp_server.py                 # serves stdio; an MCP client normally starts it for you
@@ -303,7 +303,8 @@ agent.py            # tools, tool descriptions, agent loop, retry logic (plain P
 agent_langchain.py  # same tools and agent with LangChain
 mcp_server.py       # MCP server: the same 11 read-only tools and the prompt (stdio or HTTP)
 check_mcp.py        # MCP check: starts the server, lists tools, calls several tools
-web/                # landing page served at GET / for browsers (GSAP + Three.js, local files)
+web/                # built landing page served at GET / (JS, CSS, fonts, og.png)
+site/               # landing page source (React 19 + Vite; npm run build writes to web/)
 docs/media/         # proof screenshots and the 30-second demo video
 render.yaml         # free Render web service for the Streamable HTTP MCP server
 server.json         # Official MCP Registry entry for the remote server

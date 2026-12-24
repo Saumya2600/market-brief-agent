@@ -383,7 +383,7 @@ async def health_json(request):
 
 @mcp.custom_route("/static/{path:path}", methods=["GET"])
 async def static_file(request):
-    """Landing page assets (CSS, JS, local GSAP and Three.js files)."""
+    """Built landing page assets (JS, CSS and font files from the site folder)."""
     rel = str(request.path_params.get("path", "")).replace("\\", "/").lstrip("/")
     if not rel or ".." in rel.split("/"):
         return Response("not found", status_code=404)
@@ -394,7 +394,7 @@ async def static_file(request):
         return Response("not found", status_code=404)
     if not target.is_file():
         return Response("not found", status_code=404)
-    cache = "public, max-age=3600" if rel.startswith("vendor/") else "public, max-age=300"
+    cache = "public, max-age=31536000, immutable" if rel.startswith("assets/") else "public, max-age=300"
     return FileResponse(target, headers={"Cache-Control": cache})
 
 

@@ -176,6 +176,30 @@ async def run():
                 f"rows={len(result.get('rows') or [])}",
             ))
 
+            result = _data(await session.call_tool("check_risk", {"tickers": ["AMD", "NVDA", "XOM"]}))
+            risk_rows = result.get("rows") or []
+            risk_ok = (
+                "error" not in result
+                and len(risk_rows) == 3
+                and isinstance(result.get("sector_exposure_pct"), dict)
+                and isinstance(result.get("highest_correlations"), list)
+                and result.get("market_regime") in ("bull", "caution", "bear", "unknown")
+                and bool(result.get("as_of"))
+                and bool(result.get("source"))
+            )
+            checks.append((
+                "check_risk",
+                risk_ok,
+                f"rows={len(risk_rows)} sectors={result.get('sector_exposure_pct')} notes={len(result.get('notes') or [])}",
+            ))
+
+            result = _data(await session.call_tool("check_risk", {"tickers": ["AMD", "NVDA"], "weights": [1]}))
+            checks.append((
+                "check_risk bad weights text",
+                "one number for each ticker" in str(result.get("error", "")),
+                str(result.get("error"))[:100],
+            ))
+
     failures = 0
     for name, passed, detail in checks:
         print(f"[{'PASS' if passed else 'FAIL'}] {name}: {detail}")

@@ -134,6 +134,15 @@ def get_watchlist_snapshot(tickers: list[str] | str | None = None) -> dict:
         return {"error": plain._error_text(exc)}
 
 
+@tool
+def check_risk(tickers: list[str] | str | None = None, weights: list[float] | str | None = None) -> dict:
+    """Get a read-only risk view for 2 to 10 stocks: sector exposure, high and low correlations, ATR volatility, distance from 200-day average and regime limits. Optional weights. Empty tickers uses a default watchlist."""
+    try:
+        return plain.check_risk(tickers, weights)
+    except Exception as exc:
+        return {"error": plain._error_text(exc)}
+
+
 TOOLS = [
     get_market_regime,
     get_quote,
@@ -145,6 +154,7 @@ TOOLS = [
     rank_sector,
     get_research_brief,
     get_watchlist_snapshot,
+    check_risk,
 ]
 
 

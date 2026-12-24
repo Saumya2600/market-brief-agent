@@ -3,11 +3,11 @@
 MCP (Model Context Protocol) is a free, open protocol. It lets one program
 offer tools to another program (an MCP client) in a standard way.
 
-This file exposes the same 10 read-only tools from agent.py as MCP tools:
+This file exposes the same 11 read-only tools from agent.py as MCP tools:
 
   get_market_regime, get_quote, get_news, get_top_movers,
   compare_tickers, get_fundamentals, get_technicals, rank_sector,
-  get_research_brief, get_watchlist_snapshot
+  get_research_brief, get_watchlist_snapshot, check_risk
 
 Every tool reply has "as_of" (UTC time) and "source" (where the data came from).
 
@@ -133,6 +133,7 @@ CACHE_TTL_BY_TOOL = {
     "get_fundamentals": 1800,
     "get_research_brief": 60,
     "get_watchlist_snapshot": 30,
+    "check_risk": 120,
 }
 CACHE_MAX_ITEMS = 1000
 
@@ -320,6 +321,12 @@ def get_research_brief(ticker: str) -> dict:
 def get_watchlist_snapshot(tickers: list[str] | str | None = None) -> dict:
     """Get a price snapshot for several stocks in one call: price, change percent and day range for each. Up to 20 tickers. Leave empty for a default watchlist of 8 large US stocks."""
     return _cached(plain.get_watchlist_snapshot, tickers)
+
+
+@mcp.tool(title="Check Risk", annotations=_read_only("Check Risk"))
+def check_risk(tickers: list[str] | str | None = None, weights: list[float] | str | None = None) -> dict:
+    """Get a read-only risk view for 2 to 10 stocks in one call: sector exposure, high and low price correlations, ATR volatility, distance from the 200-day average and the current regime limits. Optional weights set the share of each ticker. Empty tickers uses a default watchlist of 8 large US stocks. Not a prediction or a buy signal."""
+    return _cached(plain.check_risk, tickers, weights)
 
 
 @mcp.prompt()

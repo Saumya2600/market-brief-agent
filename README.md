@@ -52,7 +52,7 @@ Another Claude chat that calls `get_quote` for AMD:
 
 ![Claude quote answer for AMD](docs/media/claude-chat-quote-amd.png)
 
-**3. `check_mcp.py` passes 15/15, and the live health page returns 10 tools**
+**3. `check_mcp.py` passes 15/15, and the live health page returns 10 tools** (screenshot from 2026-12-23; `check_risk` was added later)
 
 ![check_mcp.py 15/15 PASS and live health JSON](docs/media/checks-pass.png)
 
@@ -82,6 +82,7 @@ Tools the agent can call:
 | `rank_sector` | Rank stocks in one sector (defense, tech, semiconductors, banks, energy, healthcare, consumer, industrials) by a data score 0-100 |
 | `get_research_brief` | One stock in one call: market regime, price snapshot, fundamentals, technicals, recent news and a data score 0-100 |
 | `get_watchlist_snapshot` | Several tickers in one call (up to 20): price, change percent and day range for each. Empty uses a default watchlist of 8 large US stocks |
+| `check_risk` | Read-only risk view for 2 to 10 tickers: sector exposure, high and low price correlations, ATR volatility, distance from the 200-day average and the bot's regime limits. Optional weights set the share of each ticker |
 
 Every tool reply has `as_of` (UTC time, or the exact trade or bar time when the data has one) and `source` (where the data came from). Errors use plain words, for example `not a valid ticker: 'XYZ!'` or `unknown sector: space. Pick one of: ...`. Limits are clamped to their allowed range, so `limit: 99` returns the maximum.
 
@@ -115,9 +116,20 @@ The answer shows the ranked table, the top pick, the weak points and what to che
 
 Sectors: `defense`, `tech`, `semiconductors`, `banks`, `energy`, `healthcare`, `consumer`, `industrials`. Simple aliases work too: `defence`, `chips`, `oil`, `banks`, `health`, `retail`.
 
+## Risk check
+
+Ask `Is my watchlist too concentrated?` or `Check the risk of NVDA, AMD and XOM`. The agent calls `check_risk` and returns:
+
+- Sector exposure in percent, and the top sector
+- Pair correlations from the last 60 daily returns (highest 5 and lowest 3)
+- ATR volatility as a percent of price, and distance from the 200-day average
+- The current regime's buy limits, and plain notes (for example a sector over 40% of the list, or more names than the bot's limit)
+
+You can give weights, for example `weights: [50, 30, 20]`. Empty weights use equal shares. Every row has `weight_pct`. The result is a read-only risk view from current data. It is not a prediction and not a buy signal.
+
 ## MCP server
 
-`mcp_server.py` offers the same 10 tools as MCP tools, plus the research prompt as an MCP prompt (`research_prompt`). MCP (Model Context Protocol) is a free, open protocol. An MCP client starts `mcp_server.py` as a subprocess and calls the tools over stdin/stdout (stdio). No port and no hosting needed. The server is read-only, the same as the agent. Each tool has a title and safety hints: read-only, not destructive, idempotent, and open-world (it reads outside data).
+`mcp_server.py` offers the same 11 tools as MCP tools, plus the research prompt as an MCP prompt (`research_prompt`). MCP (Model Context Protocol) is a free, open protocol. An MCP client starts `mcp_server.py` as a subprocess and calls the tools over stdin/stdout (stdio). No port and no hosting needed. The server is read-only, the same as the agent. Each tool has a title and safety hints: read-only, not destructive, idempotent, and open-world (it reads outside data).
 
 It can also run as a remote server over Streamable HTTP. That is the transport remote clients (Claude web, Grok, ChatGPT, Gemini) use. The endpoint is `/mcp`; `GET /` is a small health check.
 

@@ -57,6 +57,7 @@ When the user asks you to research a stock (for example "Research AMD"), call ge
 If the user asks for a quick brief, a comparison, a top movers list or any other short answer, give the short version with the same tools.
 To get all facts for one stock in one step, call get_research_brief(ticker). It returns the market regime, snapshot, fundamentals, technicals, news and a data score in one reply.
 For a list of stocks or a watchlist, call get_watchlist_snapshot(tickers). It returns one row per ticker.
+When the user asks about risk, concentration or diversification for a list of stocks (for example "is my watchlist too risky?"), call check_risk(tickers, weights). It returns sector exposure, high and low price correlations, volatility, distance from the 200-day average and the current regime limits. Say that it is a read-only risk view from current data, not a prediction or a buy signal.
 When the user asks which stocks in a sector are good, or asks to rank a sector (for example "best defense stocks" or "rank defense stocks"), call rank_sector with the sector name. Then write:
 1. Market context: the regime in one line.
 2. A ranked table: rank, ticker, price, score out of 100, and one short reason.
@@ -811,6 +812,252 @@ def get_watchlist_snapshot(tickers=None):
     }
 
 
+# ---------------------------------------------------------------------------
+# Risk check: a read-only risk view for a short list of tickers.
+# ---------------------------------------------------------------------------
+
+RISK_MIN_TICKERS = 2
+RISK_MAX_TICKERS = 10
+
+
+def _parse_weights(weights, count):
+    """Turn weights (list or comma text) into a list of count non-negative numbers."""
+    if isinstance(weights, str):
+        parts = [p for p in re.split(r"[,\s;]+", weights) if p]
+    elif isinstance(weights, (list, tuple)):
+        parts = list(weights)
+    else:
+        parts = []
+    if len(parts) != count:
+        raise ValueError(
+            f"weights needs one number for each ticker: {count} numbers, got {len(parts)}."
+        )
+    numbers = []
+    for item in parts:
+        if isinstance(item, bool):
+            raise ValueError("weights must be numbers, not true/false.")
+        try:
+            number = float(item)
+        except (TypeError, ValueError):
+            raise ValueError(f"weights must be numbers, got {item!r}.")
+        if number != number or number in (float("inf"), float("-inf")) or number < 0:
+            raise ValueError("weights must be zero or more.")
+        numbers.append(number)
+    if sum(numbers) <= 0:
+        raise ValueError("weights must add up to more than zero.")
+    return numbers
+
+
+def _risk_one(symbol):
+    """Bars and sector for one symbol. Errors are kept, not raised."""
+    row = {"symbol": symbol}
+    errors = []
+    closes = []
+    try:
+        bars = _daily_bars(symbol)
+        highs, lows = [], []
+        for bar in bars:
+            if not isinstance(bar, dict) or bar.get("c") is None:
+                continue
+            close = float(bar["c"])
+            closes.append(close)
+            highs.append(float(bar.get("h") or close))
+            lows.append(float(bar.get("l") or close))
+        if len(closes) < 30:
+            raise RuntimeError(f"not enough daily bars for {symbol}: got {len(closes)}")
+        price = closes[-1]
+        sma200 = _sma(closes, 200)
+        atr14 = _atr(highs, lows, closes, 14)
+        row.update({
+            "price": round(price, 2),
+            "atr_pct_of_price": round(atr14 / price * 100, 2) if atr14 else None,
+            "above_sma200": (price >= sma200) if sma200 is not None else None,
+            "distance_from_sma200_pct": (
+                round((price / sma200 - 1) * 100, 2) if sma200 else None
+            ),
+        })
+    except Exception as exc:
+        errors.append(f"bars: {_error_text(exc)}")
+    try:
+        fund = get_fundamentals(symbol)
+        row["sector"] = fund.get("sector") or "unknown"
+    except Exception as exc:
+        row["sector"] = "unknown"
+        errors.append(f"fundamentals: {_error_text(exc)}")
+    row["_closes"] = closes
+    if errors:
+        row["errors"] = errors
+    return row
+
+
+def _daily_returns(closes, days=60):
+    """Simple daily returns from the last 'days' closes."""
+    values = closes[-(days + 1):]
+    return [
+        values[i] / values[i - 1] - 1
+        for i in range(1, len(values))
+        if values[i - 1]
+    ]
+
+
+def _correlation(a, b):
+    """Pearson correlation of two return lists, or None when there is too little data."""
+    count = min(len(a), len(b))
+    if count < 20:
+        return None
+    a, b = a[-count:], b[-count:]
+    mean_a = sum(a) / count
+    mean_b = sum(b) / count
+    cov = sum((x - mean_a) * (y - mean_b) for x, y in zip(a, b))
+    var_a = sum((x - mean_a) ** 2 for x in a)
+    var_b = sum((y - mean_b) ** 2 for y in b)
+    if var_a == 0 or var_b == 0:
+        return None
+    return round(cov / ((var_a ** 0.5) * (var_b ** 0.5)), 2)
+
+
+def check_risk(tickers=None, weights=None):
+    """Read-only risk view for 2 to 10 tickers: sector exposure, pair correlation, ATR volatility, distance from the 200-day average and the bot's regime limits. Empty tickers uses the default watchlist."""
+    symbols = _parse_tickers(tickers)
+    used_default = not symbols
+    if used_default:
+        symbols = list(DEFAULT_WATCHLIST)
+    truncated = len(symbols) > RISK_MAX_TICKERS
+    symbols = symbols[:RISK_MAX_TICKERS]
+    if len(symbols) < RISK_MIN_TICKERS:
+        return {
+            "error": 'check_risk needs at least 2 tickers, for example ["AMD", "NVDA"].'
+        }
+
+    if weights in (None, "", []):
+        numbers = [1.0] * len(symbols)
+        weighting = "equal"
+    else:
+        try:
+            numbers = _parse_weights(weights, len(symbols))
+        except ValueError as exc:
+            return {"error": str(exc)}
+        weighting = "given"
+    total = sum(numbers)
+    weight_pct = [round(number / total * 100, 1) for number in numbers]
+
+    skipped = []
+    clean_symbols = []
+    clean_weights = []
+    for symbol, pct in zip(symbols, weight_pct):
+        try:
+            clean_symbols.append(clean_symbol(symbol))
+            clean_weights.append(pct)
+        except ValueError as exc:
+            skipped.append({"symbol": symbol, "error": _error_text(exc)})
+
+    if clean_symbols:
+        with ThreadPoolExecutor(max_workers=min(6, len(clean_symbols))) as pool:
+            results = list(pool.map(_risk_one, clean_symbols))
+    else:
+        results = []
+
+    rows, series = [], []
+    for row, pct in zip(results, clean_weights):
+        closes = row.pop("_closes", [])
+        if row.get("price") is None:
+            skipped.append({
+                "symbol": row["symbol"],
+                "error": "; ".join(row.get("errors") or ["no price data"]),
+            })
+            continue
+        series.append((row["symbol"], _daily_returns(closes)))
+        rows.append({
+            "symbol": row["symbol"],
+            "sector": row.get("sector") or "unknown",
+            "price": row.get("price"),
+            "weight_pct": pct,
+            "atr_pct_of_price": row.get("atr_pct_of_price"),
+            "above_sma200": row.get("above_sma200"),
+            "distance_from_sma200_pct": row.get("distance_from_sma200_pct"),
+        })
+
+    if not rows:
+        return {
+            "error": "no price data found for these tickers.",
+            "skipped": skipped,
+        }
+
+    pairs = []
+    for i in range(len(series)):
+        for j in range(i + 1, len(series)):
+            corr = _correlation(series[i][1], series[j][1])
+            if corr is not None:
+                pairs.append({"pair": [series[i][0], series[j][0]], "correlation": corr})
+    highest = sorted(pairs, key=lambda item: -item["correlation"])[:5]
+    lowest = sorted(pairs, key=lambda item: item["correlation"])[:3]
+
+    sector_totals = {}
+    for row in rows:
+        sector = row["sector"]
+        sector_totals[sector] = round(sector_totals.get(sector, 0) + row["weight_pct"], 1)
+    sector_exposure = dict(sorted(sector_totals.items(), key=lambda item: -item[1]))
+    top_sector = None
+    if sector_exposure:
+        name = next(iter(sector_exposure))
+        top_sector = {"sector": name, "weight_pct": sector_exposure[name]}
+
+    regime_info = None
+    bot_limits = None
+    try:
+        market = get_market_regime()
+        regime_info = market.get("regime")
+        limits = market.get("limits_for_bot") or {}
+        bot_limits = dict(limits)
+        if bot_limits.get("risk_per_trade") is not None:
+            bot_limits["risk_per_trade_pct"] = round(bot_limits["risk_per_trade"] * 100, 2)
+    except Exception:
+        pass
+
+    notes = []
+    if top_sector and top_sector["weight_pct"] >= 40:
+        notes.append(f"{top_sector['sector']} is {top_sector['weight_pct']}% of the list.")
+    if highest and highest[0]["correlation"] >= 0.7:
+        pair = highest[0]["pair"]
+        notes.append(
+            f"{pair[0]} and {pair[1]} move together (correlation {highest[0]['correlation']})."
+        )
+    below = sum(1 for row in rows if row.get("above_sma200") is False)
+    if below:
+        notes.append(f"{below} of {len(rows)} tickers are below their 200-day average.")
+    if bot_limits:
+        max_positions = bot_limits.get("max_positions")
+        if max_positions == 0:
+            notes.append(
+                f"Market regime is {regime_info}; the bot's limits allow 0 new positions."
+            )
+        elif max_positions and len(rows) > max_positions:
+            notes.append(
+                f"This list has {len(rows)} names. The bot's {regime_info} limits allow {max_positions} positions."
+            )
+
+    return {
+        "count": len(rows),
+        "weighting": weighting,
+        "truncated": truncated,
+        "max_tickers": RISK_MAX_TICKERS,
+        "default_watchlist": used_default,
+        "rows": rows,
+        "sector_exposure_pct": sector_exposure,
+        "top_sector": top_sector,
+        "highest_correlations": highest,
+        "lowest_correlations": lowest,
+        "market_regime": regime_info,
+        "bot_limits": bot_limits,
+        "notes": notes,
+        "skipped": skipped,
+        "note": (
+            "Read-only risk view from current data. Correlation uses the last 60 daily returns. "
+            "It is not a prediction and not a buy signal. Not financial advice."
+        ),
+    }
+
+
 # Where each tool gets its data. Every reply carries this as "source".
 TOOL_SOURCES = {
     "get_market_regime": "Alpaca IEX daily bars (SPY)",
@@ -823,6 +1070,7 @@ TOOL_SOURCES = {
     "rank_sector": "Alpaca IEX bars and Yahoo Finance (yfinance)",
     "get_research_brief": "Alpaca IEX and Yahoo Finance (yfinance)",
     "get_watchlist_snapshot": "Alpaca IEX snapshot",
+    "check_risk": "Alpaca IEX daily bars and Yahoo Finance (yfinance)",
 }
 
 
@@ -862,6 +1110,7 @@ get_technicals = _stamp("get_technicals", get_technicals)
 rank_sector = _stamp("rank_sector", rank_sector)
 get_research_brief = _stamp("get_research_brief", get_research_brief)
 get_watchlist_snapshot = _stamp("get_watchlist_snapshot", get_watchlist_snapshot)
+check_risk = _stamp("check_risk", check_risk)
 
 
 # Map the tool name the model uses -> the real Python function.
@@ -876,6 +1125,7 @@ TOOLS = {
     "rank_sector": rank_sector,
     "get_research_brief": get_research_brief,
     "get_watchlist_snapshot": get_watchlist_snapshot,
+    "check_risk": check_risk,
 }
 
 
@@ -989,6 +1239,25 @@ DECLARATIONS = [
                     type=types.Type.ARRAY,
                     items=types.Schema(type=types.Type.STRING),
                     description="Stock tickers, for example [\"NVDA\", \"AMD\"]. Up to 20.",
+                ),
+            },
+        ),
+    ),
+    types.FunctionDeclaration(
+        name="check_risk",
+        description="Read-only risk check for 2 to 10 stock tickers in one call: sector exposure, highest and lowest price correlations (last 60 daily returns), ATR volatility, distance from the 200-day average, and the current market regime's buy limits. Use for questions like 'is my watchlist too concentrated?' or 'check the risk of NVDA, AMD and XOM'. Optional weights set the share of each ticker; empty weights use equal shares.",
+        parameters=types.Schema(
+            type=types.Type.OBJECT,
+            properties={
+                "tickers": types.Schema(
+                    type=types.Type.ARRAY,
+                    items=types.Schema(type=types.Type.STRING),
+                    description="Stock tickers, for example [\"NVDA\", \"AMD\"]. Up to 10.",
+                ),
+                "weights": types.Schema(
+                    type=types.Type.ARRAY,
+                    items=types.Schema(type=types.Type.NUMBER),
+                    description="Optional positive numbers, one per ticker, for example [50, 30, 20]. Empty means equal weights.",
                 ),
             },
         ),

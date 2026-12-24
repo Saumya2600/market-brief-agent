@@ -27,7 +27,7 @@ Tags: stocks, finance, market-data, research, read-only
 
 | Directory | Submit at | Status |
 |---|---|---|
-| Official MCP Registry | `mcp-publisher publish` | Done. Status `active`, version 1.0.0 |
+| Official MCP Registry | `mcp-publisher publish` | Done. Status `active`, version 1.1.0, title "Sam's Market Research Agent" |
 | Glama | https://glama.ai/mcp/servers → Add MCP Server | First submission rejected: no LICENSE file. Added MIT `LICENSE` and resubmitted on 2026-12-23 (tab "Runs from source", repo URL). Waiting for review. Glama emails a Dockerfile request for its safety and quality checks; only servers that pass are indexed for search |
 | mcpservers.org | https://mcpservers.org/submit | Approved. Live at https://mcpservers.org/servers/saumya2600/market-brief-agent (listed as "Market Brief Agent", the old name). Badge added to README |
 | mcp.so | https://mcp.so/submit?type=server | Not submitted. The form offers paid packages only: Standard $69 or Launch Boost $99. No free route. Skip it to stay at zero spend |

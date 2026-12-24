@@ -29,7 +29,7 @@ Tags: stocks, finance, market-data, research, read-only
 |---|---|---|
 | Official MCP Registry | `mcp-publisher publish` | Done. Status `active`, version 1.0.0 |
 | Glama | https://glama.ai/mcp/servers → Add MCP Server | First submission rejected: no LICENSE file. Added MIT `LICENSE` and resubmitted on 2026-12-23 (tab "Runs from source", repo URL). Waiting for review. Glama emails a Dockerfile request for its safety and quality checks; only servers that pass are indexed for search |
-| mcpservers.org | https://mcpservers.org/submit | Submitted on 2026-12-23 (Finance, free plan, no authentication). Review within 2 weeks; email notification on approval |
+| mcpservers.org | https://mcpservers.org/submit | Approved. Live at https://mcpservers.org/servers/saumya2600/market-brief-agent (listed as "Market Brief Agent", the old name). Badge added to README |
 | mcp.so | https://mcp.so/submit?type=server | Not submitted. The form offers paid packages only: Standard $69 or Launch Boost $99. No free route. Skip it to stay at zero spend |
 | PulseMCP | https://pulsemcp.com/submit | Submissions are paused. It imports from the Official MCP Registry, so the entry should appear when it reopens |
 | Smithery | https://smithery.ai/new | Enter the public HTTPS URL, then finish the checklist. Needs login |

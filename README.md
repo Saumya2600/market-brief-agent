@@ -30,7 +30,9 @@ The free Render service sleeps when idle. The first call after idle can take up 
 
 It is read-only. There is no order tool. Not financial advice.
 
-Also in the Official MCP Registry as `io.github.Saumya2600/market-brief-agent`.
+Also in the Official MCP Registry as `io.github.Saumya2600/market-brief-agent`, and listed on mcpservers.org.
+
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/saumya2600/market-brief-agent)
 
 ## Proof that it works
 

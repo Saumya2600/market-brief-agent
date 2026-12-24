@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sam's Market Research Agent — free read-only stock research MCP server</title>
+  <meta name="description" content="A free, read-only MCP server for stock research. 11 tools: research briefs, watchlist snapshots, quotes, news, fundamentals, technicals, sector ranks, market regime and risk checks. No API key. No signup. No order tool.">
+  <meta name="theme-color" content="#0b0b0f" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta property="og:title" content="Sam's Market Research Agent">
+  <meta property="og:description" content="Free, read-only stock research MCP server. 11 tools. No API key. No order tool.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://market-brief-agent.onrender.com/">
+  <meta property="og:image" content="https://market-brief-agent.onrender.com/static/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0b0f'/%3E%3Cpath d='M8 21l5-6 4 3 7-8' fill='none' stroke='%2330d158' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+  <script>document.documentElement.className = 'js';</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" data-nav>
+    <a class="brand" href="#top" aria-label="Sam's Market Research Agent, back to top">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22"><rect width="32" height="32" rx="8" fill="currentColor" opacity=".12"/><path d="M8 21l5-6 4 3 7-8" fill="none" stroke="#30d158" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span>Sam's Market Research Agent</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#connect">Connect</a>
+      <a href="#tools">Tools</a>
+      <a href="#risk">Risk check</a>
+      <a href="#demo">Demo</a>
+      <a href="#proof">Proof</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn btn-ghost" href="https://github.com/Saumya2600/market-brief-agent" target="_blank" rel="noopener">GitHub</a>
+      <button class="btn btn-primary" type="button" data-copy-url>Copy URL</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <canvas id="hero-canvas" aria-hidden="true"></canvas>
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="wrap hero-inner">
+        <p class="eyebrow" data-hero="0">
+          <span class="dot" aria-hidden="true"></span>
+          Free · Read-only · No API key
+        </p>
+        <h1 class="display" data-hero="1">
+          Stock research<br><span class="accent">your AI can use.</span>
+        </h1>
+        <p class="lede" data-hero="2">
+          Sam's Market Research Agent is a free, read-only MCP server. Add one URL to Claude, Grok or Gemini and ask for research briefs, quotes, sector ranks, risk checks and the market regime.
+        </p>
+
+        <div class="endpoint" data-hero="3">
+          <code id="mcp-url">https://market-brief-agent.onrender.com/mcp</code>
+          <button class="copy-btn" type="button" data-copy-url aria-label="Copy MCP server URL">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+        <p class="copy-status" role="status" aria-live="polite" data-copy-status></p>
+
+        <div class="hero-actions" data-hero="4">
+          <a class="btn btn-primary btn-lg" href="#connect">Connect in 30 seconds</a>
+          <a class="btn btn-glass btn-lg" href="https://github.com/Saumya2600/market-brief-agent" target="_blank" rel="noopener">
+            View source
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+
+        <ul class="trust" data-hero="5" aria-label="Key facts">
+          <li><strong>11</strong><span>read-only tools</span></li>
+          <li><strong>0</strong><span>order tools</span></li>
+          <li><strong>0</strong><span>API keys or signup</span></li>
+          <li><strong>Free</strong><span>on Render</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="connect">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Connect</p>
+          <h2>One URL. No install.</h2>
+          <p>Add the server as a custom connector. Then ask a question in plain words.</p>
+        </div>
+
+        <div class="steps">
+          <article class="card reveal">
+            <span class="step-num">01</span>
+            <h3>Claude</h3>
+            <p>Plugins → Add → Add custom connector. Paste the URL.</p>
+          </article>
+          <article class="card reveal">
+            <span class="step-num">02</span>
+            <h3>Grok</h3>
+            <p>grok.com/connectors → New Connector → Custom. Paste the URL.</p>
+          </article>
+          <article class="card reveal">
+            <span class="step-num">03</span>
+            <h3>Gemini</h3>
+            <p>Connected Apps → add the server. Paste the URL.</p>
+          </article>
+        </div>
+
+        <div class="prompt-card reveal">
+          <div class="prompt-copy">
+            <p class="kicker">Try this prompt</p>
+            <h3>“Get the market regime and a quote for AMD.”</h3>
+            <p>The agent calls the tools, reads the reply and writes a short answer. Every reply has <code>as_of</code> and <code>source</code>.</p>
+          </div>
+          <pre class="terminal" aria-label="Example reply from the live server"><span class="t-dim"># live reply, 2026-12-23 UTC</span>
+<span class="t-key">get_market_regime()</span>  → regime: <span class="t-amber">caution</span>
+                        SPY 728.62 · 200-day 736.41
+                        drawdown -6.48%
+<span class="t-key">get_quote("AMD")</span>     → price 478.87 · change -5.16%
+                        day range 463.01 to 478.90</pre>
+        </div>
+
+        <p class="fine reveal">The free Render service sleeps when idle. UptimeRobot pings it every 5 minutes. After a long idle period the first call can take up to 50 seconds. Wait for the answer, then ask again.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="tools">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">The tools</p>
+          <h2>Eleven ways to read the market.</h2>
+          <p>Every tool is read-only. The server cannot place orders or change files. There is no login.</p>
+        </div>
+
+        <div class="tool-grid">
+          <article class="tool reveal">
+            <h3>get_market_regime</h3>
+            <p>SPY trend as bull, caution, bear or unknown, plus the buy limits the bot uses.</p>
+          </article>
+          <article class="tool reveal">
+            <h3>get_quote</h3>
+            <p>Latest price, previous close, change percent and day range for one ticker.</p>
+          </article>
+          <article class="tool reveal">
+            <h3>get_news</h3>
+            <p>Recent headlines for one ticker from the Alpaca news API.</p>
+          </article>
+          <article class="tool reveal">
+            <h3>get_top_movers</h3>
+            <p>Top gaining and losing US stocks today.</p>
+          </article>
+          <article class="tool reveal">
+            <h3>compare_tickers</h3>
+            <p>Two tickers side by side: price, change percent, and which one is up more.</p>
+          </article>
+          <article class="tool reveal">
+            <h3>get_fundamentals</h3>
+            <p>Sector, market cap, P/E, forward P/E, PEG, debt, margins, growth and analyst view.</p>
+          </article>
+          <article class="tool reveal">
+            <h3>get_technicals</h3>
+            <p>20/50/200-day averages, RSI, ATR, 52-week range and volume trend.</p>
+          </article>
+          <article class="tool reveal">
+            <h3>rank_sector</h3>
+            <p>Rank stocks in one sector by a data score from 0 to 100.</p>
+          </article>
+          <article class="tool reveal">
+            <h3>get_research_brief</h3>
+            <p>One stock in one call: regime, snapshot, fundamentals, technicals, news and a data score.</p>
+          </article>
+          <article class="tool reveal">
+            <h3>get_watchlist_snapshot</h3>
+            <p>Up to 20 tickers in one call: price, change percent and day range for each.</p>
+          </article>
+          <article class="tool tool-feature reveal">
+            <span class="tag">New</span>
+            <h3>check_risk</h3>
+            <p>A read-only risk view for 2 to 10 tickers: sector exposure, high and low price correlations, ATR volatility, distance from the 200-day average and the current regime limits. Optional weights set the share of each ticker.</p>
+          </article>
+        </div>
+
+        <p class="fine reveal">Data comes from the free Alpaca data API (IEX feed) and Yahoo Finance. A score is a data score, not a prediction and not a buy signal.</p>
+      </div>
+    </section>
+
+    <section class="section" id="risk">
+      <div class="wrap risk-layout">
+        <div class="section-head reveal">
+          <p class="kicker">New · check_risk</p>
+          <h2>Is your watchlist too concentrated?</h2>
+          <p>Give 2 to 10 tickers. The tool uses the same regime limits as the trading bot and shows where the risk sits.</p>
+          <ul class="ticks">
+            <li>Sector mix, with the top sector as a share of the list</li>
+            <li>Highest and lowest pair correlations (60 daily returns)</li>
+            <li>ATR volatility and distance from the 200-day average</li>
+            <li>Plain notes, for example “Technology is 66.6% of the list.”</li>
+          </ul>
+        </div>
+
+        <div class="risk-card reveal" aria-label="Example check_risk output for AMD, NVDA and XOM">
+          <div class="risk-card-head">
+            <span class="pill">check_risk(["AMD", "NVDA", "XOM"])</span>
+            <span class="pill pill-subtle">equal weights</span>
+          </div>
+
+          <div class="risk-block">
+            <p class="label">Sector exposure</p>
+            <div class="bar-row">
+              <span class="bar-name">Technology</span>
+              <div class="bar"><span style="--w: 66.6%"></span></div>
+              <span class="bar-val">66.6%</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-name">Energy</span>
+              <div class="bar"><span class="bar-alt" style="--w: 33.3%"></span></div>
+              <span class="bar-val">33.3%</span>
+            </div>
+          </div>
+
+          <div class="risk-grid">
+            <div class="risk-stat">
+              <p class="label">Top correlation</p>
+              <strong>0.57</strong>
+              <span>AMD · NVDA</span>
+            </div>
+            <div class="risk-stat">
+              <p class="label">Market regime</p>
+              <strong>caution</strong>
+              <span>max 3 positions</span>
+            </div>
+            <div class="risk-stat">
+              <p class="label">Risk per trade</p>
+              <strong>2.5%</strong>
+              <span>bot limit</span>
+            </div>
+          </div>
+
+          <p class="risk-note">NVDA is 29.0% below its 200-day average. 1 of 3 tickers is below that line.</p>
+          <p class="risk-disclaimer">Example output. Read-only risk view from current data. Not a prediction and not a buy signal.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="demo">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">30 second demo</p>
+          <h2>See it answer a real question.</h2>
+        </div>
+        <div class="video-shell reveal">
+          <video controls preload="metadata" playsinline poster="/media/claude-regime-and-quote.png" width="1920" height="1080">
+            <source src="/media/demo.mp4" type="video/mp4">
+            Your browser cannot play the video. <a href="https://x.com/SammyPro26/status/2135814954758320487">Watch it on X</a>.
+          </video>
+        </div>
+        <p class="fine reveal">A 30-second screen recording. The same demo is on <a href="https://x.com/SammyPro26/status/2135814954758320487" target="_blank" rel="noopener">X</a> and in the <a href="https://dev.to/saumya2600/sams-market-research-agent-a-free-read-only-stock-research-mcp-server-3b95" target="_blank" rel="noopener">dev.to article</a>.</p>
+      </div>
+    </section>
+
+    <section class="section" id="proof">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Proof</p>
+          <h2>Live, listed, and open.</h2>
+          <p>Check the server, the registry entry and the code yourself.</p>
+        </div>
+
+        <div class="proof-grid">
+          <a class="card card-link reveal" href="https://github.com/Saumya2600/market-brief-agent#proof-that-it-works" target="_blank" rel="noopener">
+            <span class="proof-icon" aria-hidden="true">✓</span>
+            <h3>Claude + checks</h3>
+            <p>Claude custom connector screenshots, a real tool reply, and 17/17 MCP checks passing.</p>
+            <span class="link-line">Open the proof →</span>
+          </a>
+          <a class="card card-link reveal" href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.Saumya2600/market-brief-agent" target="_blank" rel="noopener">
+            <span class="proof-icon" aria-hidden="true">◎</span>
+            <h3>Official MCP Registry</h3>
+            <p>Listed as <code>io.github.Saumya2600/market-brief-agent</code>, version 1.1.0.</p>
+            <span class="link-line">Open the registry →</span>
+          </a>
+          <a class="card card-link reveal" href="https://mcpservers.org/servers/saumya2600/market-brief-agent" target="_blank" rel="noopener">
+            <span class="proof-icon" aria-hidden="true">★</span>
+            <h3>mcpservers.org</h3>
+            <p>Approved and listed on mcpservers.org.</p>
+            <span class="link-line">View the listing →</span>
+          </a>
+          <a class="card card-link reveal" href="https://sam-research-trading.vercel.app/" target="_blank" rel="noopener">
+            <span class="proof-icon" aria-hidden="true">↗</span>
+            <h3>Sam's Lab dashboard</h3>
+            <p>The trading bot behind the research brain: picks, reasoning, paper portfolio and history.</p>
+            <span class="link-line">Open the dashboard →</span>
+          </a>
+        </div>
+
+        <div class="health reveal">
+          <div class="health-copy">
+            <p class="label">Live health</p>
+            <p>UptimeRobot pings this page every 5 minutes. <a href="/health" target="_blank" rel="noopener">Open the JSON</a>.</p>
+          </div>
+          <pre class="health-json" aria-label="Health check example"><code>{
+  "name": "Sam's Market Research Agent",
+  "status": "ok",
+  "read_only": true,
+  "tools": 11
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="wrap cta-inner reveal">
+        <h2>Try it with one question.</h2>
+        <p>Add the URL as a custom connector, then ask: “Get the market regime and a quote for AMD.”</p>
+        <div class="endpoint endpoint-light">
+          <code data-copy-source>https://market-brief-agent.onrender.com/mcp</code>
+          <button class="copy-btn" type="button" data-copy-url aria-label="Copy MCP server URL">
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+        <p class="copy-status" role="status" aria-live="polite" data-copy-status></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>Sam's Market Research Agent · read-only · it cannot trade · <strong>Not financial advice.</strong></p>
+      <nav class="footer-links" aria-label="Links">
+        <a href="https://github.com/Saumya2600/market-brief-agent" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://dev.to/saumya2600/sams-market-research-agent-a-free-read-only-stock-research-mcp-server-3b95" target="_blank" rel="noopener">dev.to</a>
+        <a href="https://x.com/SammyPro26/status/2135814954758320487" target="_blank" rel="noopener">X</a>
+        <a href="https://sam-research-trading.vercel.app/" target="_blank" rel="noopener">Sam's Lab</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="/static/vendor/gsap.min.js"></script>
+  <script src="/static/vendor/ScrollTrigger.min.js"></script>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

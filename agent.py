@@ -446,6 +446,26 @@ SECTOR_ALIASES = {
 }
 
 
+STATIC_SECTOR_LABELS = {
+    "semiconductors": "Technology",
+    "tech": "Technology",
+    "defense": "Industrials",
+    "industrials": "Industrials",
+    "banks": "Financial Services",
+    "energy": "Energy",
+    "healthcare": "Healthcare",
+    "consumer": "Consumer Cyclical",
+}
+
+
+def _fallback_sector(symbol):
+    """Sector name from the hand-picked SECTORS lists, used when Yahoo fails."""
+    for key, symbols in SECTORS.items():
+        if symbol in symbols:
+            return STATIC_SECTOR_LABELS.get(key, key.title())
+    return None
+
+
 def _resolve_sector(sector):
     """Turn 'Defence stocks' or 'chips' into a key in SECTORS. Return None if unknown."""
     text = str(sector or "").strip().lower().replace("&", "and")
@@ -880,9 +900,11 @@ def _risk_one(symbol):
         errors.append(f"bars: {_error_text(exc)}")
     try:
         fund = get_fundamentals(symbol)
-        row["sector"] = fund.get("sector") or "unknown"
+        row["sector"] = fund.get("sector") or _fallback_sector(symbol) or "unknown"
     except Exception as exc:
-        row["sector"] = "unknown"
+        # Yahoo may refuse calls from a free host IP. Use the small static
+        # sector list so the sector mix still works for common tickers.
+        row["sector"] = _fallback_sector(symbol) or "unknown"
         errors.append(f"fundamentals: {_error_text(exc)}")
     row["_closes"] = closes
     if errors:

@@ -8,6 +8,10 @@ The MCP server is live, free, and needs no API key:
 https://market-brief-agent.onrender.com/mcp
 ```
 
+Open **https://market-brief-agent.onrender.com/** in a browser for a short landing page with the tool list, setup steps and demo video. JSON clients and monitors keep getting the health JSON from `GET /`.
+
+The open source trading dashboard that uses these tools is at **https://sam-research-trading.vercel.app/** ([Stock-Trading-Bot](https://github.com/Saumya2600/Stock-Trading-Bot)).
+
 1. Claude: Plugins → Add → Add custom connector. Paste the URL.
 2. Grok: grok.com/connectors → New Connector → Custom. Paste the URL.
 3. Gemini: Connected Apps → add the URL.
@@ -52,9 +56,9 @@ Another Claude chat that calls `get_quote` for AMD:
 
 ![Claude quote answer for AMD](docs/media/claude-chat-quote-amd.png)
 
-**3. `check_mcp.py` passes 15/15, and the live health page returns 10 tools** (screenshot from 2026-12-23; `check_risk` was added later)
+**3. `check_mcp.py` passes 17/17, and the live health page returns 11 tools**
 
-![check_mcp.py 15/15 PASS and live health JSON](docs/media/checks-pass.png)
+![check_mcp.py 17/17 PASS and live health JSON](docs/media/checks-pass.png)
 
 **4. Listed in the Official MCP Registry**
 
@@ -131,7 +135,7 @@ You can give weights, for example `weights: [50, 30, 20]`. Empty weights use equ
 
 `mcp_server.py` offers the same 11 tools as MCP tools, plus the research prompt as an MCP prompt (`research_prompt`). MCP (Model Context Protocol) is a free, open protocol. An MCP client starts `mcp_server.py` as a subprocess and calls the tools over stdin/stdout (stdio). No port and no hosting needed. The server is read-only, the same as the agent. Each tool has a title and safety hints: read-only, not destructive, idempotent, and open-world (it reads outside data).
 
-It can also run as a remote server over Streamable HTTP. That is the transport remote clients (Claude web, Grok, ChatGPT, Gemini) use. The endpoint is `/mcp`; `GET /` is a small health check.
+It can also run as a remote server over Streamable HTTP. That is the transport remote clients (Claude web, Grok, ChatGPT, Gemini) use. The endpoint is `/mcp`. In a browser, `GET /` serves the landing page in `web/`; `GET /health`, and `GET /` from a JSON client or monitor, return the health JSON. The landing page uses local GSAP and Three.js files in `web/vendor/` (no CDN), with reduced-motion support.
 
 ```
 python mcp_server.py                 # serves stdio; an MCP client normally starts it for you
@@ -297,8 +301,10 @@ The tools and system prompt come from `agent.py`, so both versions do the same j
 ```
 agent.py            # tools, tool descriptions, agent loop, retry logic (plain Python)
 agent_langchain.py  # same tools and agent with LangChain
-mcp_server.py       # MCP server: the same 10 read-only tools and the prompt (stdio or HTTP)
+mcp_server.py       # MCP server: the same 11 read-only tools and the prompt (stdio or HTTP)
 check_mcp.py        # MCP check: starts the server, lists tools, calls several tools
+web/                # landing page served at GET / for browsers (GSAP + Three.js, local files)
+docs/media/         # proof screenshots and the 30-second demo video
 render.yaml         # free Render web service for the Streamable HTTP MCP server
 server.json         # Official MCP Registry entry for the remote server
 Dockerfile          # container for Glama's automated checks (runs the stdio server)

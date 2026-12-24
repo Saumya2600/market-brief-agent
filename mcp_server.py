@@ -26,8 +26,8 @@ Two transports:
 
   Streamable HTTP - a public HTTPS server for remote MCP clients (Claude web,
   Grok, ChatGPT, Gemini). Run it with --http (or MCP_TRANSPORT=http) and set
-  PORT if the host asks for one. The endpoint is /mcp and GET / is a health
-  check.
+  PORT if the host asks for one. The endpoint is /mcp. Browsers get a small
+  landing page at GET /; monitors, API clients and /health get JSON.
 
 An MCP client normally starts this file for you. To run it by hand:
     python mcp_server.py                 # stdio
@@ -64,14 +64,39 @@ import sys
 import threading
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from starlette.responses import JSONResponse
+from starlette.responses import FileResponse, JSONResponse, Response
 
 import agent as plain
 
 WEBSITE = "https://github.com/Saumya2600/market-brief-agent"
+BASE_DIR = Path(__file__).resolve().parent
+WEB_DIR = BASE_DIR / "web"
+MEDIA_DIR = BASE_DIR / "docs" / "media"
+LANDING_MEDIA = {
+    "demo.mp4",
+    "claude-regime-and-quote.png",
+    "claude-connector.png",
+    "claude-chat-quote-amd.png",
+    "checks-pass.png",
+    "mcp-registry.png",
+}
+
+
+def _health_payload():
+    return {
+        "name": "Sam's Market Research Agent",
+        "status": "ok",
+        "transport": "streamable-http",
+        "mcp_endpoint": "/mcp",
+        "read_only": True,
+        "tools": len(plain.TOOLS),
+        "rate_limit": f"{RATE_LIMIT} requests per {RATE_WINDOW_SECONDS}s per IP",
+        "cache_seconds": CACHE_TTL_SECONDS,
+    }
 
 
 def wants_http() -> bool:
@@ -335,19 +360,52 @@ def research_prompt() -> str:
     return plain.SYSTEM_PROMPT
 
 
-@mcp.custom_route("/", methods=["GET"])
+@mcp.custom_route("/", methods=["GET", "HEAD"])
 async def health(request):
-    """Small health check for the host (Render) and for people who open the URL."""
-    return JSONResponse({
-        "name": "Sam's Market Research Agent",
-        "status": "ok",
-        "transport": "streamable-http",
-        "mcp_endpoint": "/mcp",
-        "read_only": True,
-        "tools": len(plain.TOOLS),
-        "rate_limit": f"{RATE_LIMIT} requests per {RATE_WINDOW_SECONDS}s per IP",
-        "cache_seconds": CACHE_TTL_SECONDS,
-    })
+    """Health check for the host, landing page for browsers, JSON for clients."""
+    accept = request.headers.get("accept", "").lower()
+    wants_html = request.method == "GET" and "text/html" in accept
+    html_file = WEB_DIR / "index.html"
+    if wants_html and html_file.is_file():
+        return FileResponse(
+            html_file,
+            media_type="text/html; charset=utf-8",
+            headers={"Cache-Control": "no-cache", "Vary": "Accept"},
+        )
+    return JSONResponse(_health_payload(), headers={"Vary": "Accept"})
+
+
+@mcp.custom_route("/health", methods=["GET", "HEAD"])
+async def health_json(request):
+    """Always JSON, for uptime monitors and scripts."""
+    return JSONResponse(_health_payload())
+
+
+@mcp.custom_route("/static/{path:path}", methods=["GET"])
+async def static_file(request):
+    """Landing page assets (CSS, JS, local GSAP and Three.js files)."""
+    rel = str(request.path_params.get("path", "")).replace("\\", "/").lstrip("/")
+    if not rel or ".." in rel.split("/"):
+        return Response("not found", status_code=404)
+    target = (WEB_DIR / rel).resolve()
+    try:
+        target.relative_to(WEB_DIR)
+    except ValueError:
+        return Response("not found", status_code=404)
+    if not target.is_file():
+        return Response("not found", status_code=404)
+    cache = "public, max-age=3600" if rel.startswith("vendor/") else "public, max-age=300"
+    return FileResponse(target, headers={"Cache-Control": cache})
+
+
+@mcp.custom_route("/media/{name}", methods=["GET"])
+async def media_file(request):
+    """Only the proof images and demo video used by the landing page."""
+    name = str(request.path_params.get("name", ""))
+    target = MEDIA_DIR / name
+    if name not in LANDING_MEDIA or not target.is_file():
+        return Response("not found", status_code=404)
+    return FileResponse(target, headers={"Cache-Control": "public, max-age=86400"})
 
 
 if __name__ == "__main__":
